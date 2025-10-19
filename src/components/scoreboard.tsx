@@ -1,10 +1,6 @@
 "use client";
 
-import { useState, useMemo } from 'react';
-import {
-  generateScoreInsights,
-  type GenerateScoreInsightsOutput,
-} from '@/ai/flows/generate-score-insights';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -32,18 +28,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import {
   Plus,
   Trash2,
   Users,
-  PlusCircle,
-  Undo,
-  Sparkles,
-  Loader2,
+  Minus,
+  Trophy,
+  ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
-import { Separator } from './ui/separator';
 
 type Player = {
   id: number;
@@ -54,13 +48,11 @@ type Player = {
 export function Scoreboard() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [newPlayerName, setNewPlayerName] = useState('');
-  const [gameRules, setGameRules] = useState('');
-  const [aiInsights, setAiInsights] = useState<string>('');
-  const [isLoadingAiInsights, setIsLoadingAiInsights] = useState(false);
-  const [showInsightsDialog, setShowInsightsDialog] = useState(false);
+  const [numRounds, setNumRounds] = useState(10);
+  const [currentRound, setCurrentRound] = useState(1);
+  const [isGameStarted, setIsGameStarted] = useState(false);
+  const [showScoreboard, setShowScoreboard] = useState(false);
   const { toast } = useToast();
-
-  const numRounds = useMemo(() => (players.length > 0 ? players[0].scores.length : 0), [players]);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() !== '') {
@@ -78,203 +70,183 @@ export function Scoreboard() {
     setPlayers(players.filter((p) => p.id !== playerId));
   };
 
-  const handleScoreChange = (playerIndex: number, roundIndex: number, value: string) => {
-    const newPlayers = [...players];
-    const score = parseInt(value, 10);
-    newPlayers[playerIndex].scores[roundIndex] = isNaN(score) ? 0 : score;
-    setPlayers(newPlayers);
-  };
-
-  const handleAddRound = () => {
+  const handleStartGame = () => {
     if (players.length === 0) {
       toast({
         variant: 'destructive',
         title: 'No Players',
-        description: 'Please add at least one player before adding a round.',
+        description: 'Please add at least one player to start the game.',
       });
       return;
     }
-    setPlayers(players.map((p) => ({ ...p, scores: [...p.scores, 0] })));
-  };
-
-  const handleRemoveLastRound = () => {
-    if (numRounds > 0) {
-      setPlayers(players.map((p) => ({ ...p, scores: p.scores.slice(0, -1) })));
-    }
-  };
-
-  const handleGetAiInsights = async () => {
-    if (players.length === 0) {
-        toast({
-            variant: "destructive",
-            title: "Cannot generate insights",
-            description: "Add some players and scores first.",
-        });
-        return;
-    }
-
-    setIsLoadingAiInsights(true);
-    setShowInsightsDialog(true);
-    setAiInsights('');
-
-    try {
-      const playerNames = players.map((p) => p.name);
-      const scores = players.map((p) => p.scores);
-      const result: GenerateScoreInsightsOutput = await generateScoreInsights({
-        playerNames,
-        scores,
-        gameRules,
-      });
-      setAiInsights(result.insights);
-    } catch (error) {
-      console.error(error);
-      setAiInsights('Failed to generate insights. Please check your connection and try again.');
+    if (numRounds <= 0) {
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'Could not generate AI insights.',
+        title: 'Invalid Rounds',
+        description: 'Please set a positive number of rounds.',
       });
-    } finally {
-      setIsLoadingAiInsights(false);
+      return;
+    }
+    // Initialize scores for all players for all rounds
+    setPlayers(players.map(p => ({...p, scores: Array(numRounds).fill(0)})));
+    setIsGameStarted(true);
+  };
+  
+  const handleScoreChange = (playerIndex: number, amount: number) => {
+    const newPlayers = [...players];
+    const newScore = newPlayers[playerIndex].scores[currentRound - 1] + amount;
+    newPlayers[playerIndex].scores[currentRound - 1] = newScore;
+    setPlayers(newPlayers);
+  };
+
+  const handleNextRound = () => {
+    if (currentRound < numRounds) {
+      setCurrentRound(currentRound + 1);
     }
   };
 
-  const playerTotals = useMemo(() => {
-    return players.map(player => player.scores.reduce((sum, score) => sum + score, 0));
-  }, [players]);
+  const handlePreviousRound = () => {
+    if (currentRound > 1) {
+      setCurrentRound(currentRound - 1);
+    }
+  };
+  
+  const handleEndGame = () => {
+    setIsGameStarted(false);
+    setPlayers([]);
+    setCurrentRound(1);
+    setNumRounds(10);
+  }
+
+  const playerTotals = players.map(player => player.scores.reduce((sum, score) => sum + score, 0));
+
+  if (!isGameStarted) {
+    return (
+      <div className="space-y-8 max-w-2xl mx-auto">
+        <header className="text-center">
+            <h1 className="font-headline text-5xl font-bold text-primary">ScoreMaster</h1>
+            <p className="text-muted-foreground mt-2">Set up your game and start tracking scores.</p>
+        </header>
+
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Users />Player Setup</CardTitle>
+                <CardDescription>Add players and set the number of rounds for the game.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="flex w-full max-w-sm items-center space-x-2">
+                    <Input
+                    type="text"
+                    placeholder="Enter player name"
+                    value={newPlayerName}
+                    onChange={(e) => setNewPlayerName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
+                    />
+                    <Button onClick={handleAddPlayer}>
+                        <Plus className="mr-2 h-4 w-4" /> Add Player
+                    </Button>
+                </div>
+                <div className="space-y-2">
+                    <label htmlFor='numRounds' className="text-sm font-medium">Number of Rounds</label>
+                    <Input
+                        id="numRounds"
+                        type="number"
+                        value={numRounds}
+                        onChange={(e) => setNumRounds(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="w-24"
+                    />
+                </div>
+                <ul className="space-y-2">
+                    {players.map(player => (
+                        <li key={player.id} className="flex items-center justify-between bg-secondary p-2 rounded-md">
+                            <span className="font-medium">{player.name}</span>
+                            <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(player.id)}>
+                                <Trash2 className="h-4 w-4 text-muted-foreground" />
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            </CardContent>
+            <CardFooter>
+                <Button onClick={handleStartGame} className="w-full" size="lg">Start Game</Button>
+            </CardFooter>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-8">
-      <header className="text-center">
-        <h1 className="font-headline text-5xl font-bold text-primary">ScoreMaster</h1>
-        <p className="text-muted-foreground mt-2">Track scores for your favorite games with ease.</p>
-      </header>
-      
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users />
-            Player Setup
-          </CardTitle>
-          <CardDescription>Add players to the scoreboard.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex w-full max-w-sm items-center space-x-2">
-            <Input
-              type="text"
-              placeholder="Enter player name"
-              value={newPlayerName}
-              onChange={(e) => setNewPlayerName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
-              className="font-body"
-            />
-            <Button onClick={handleAddPlayer}>
-              <Plus className="mr-2 h-4 w-4" /> Add Player
+    <div className="space-y-6">
+       <header className="flex justify-between items-center">
+          <div>
+            <h1 className="font-headline text-4xl font-bold text-primary">Round {currentRound}</h1>
+            <p className="text-muted-foreground">Update scores for the current round.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button onClick={handlePreviousRound} disabled={currentRound === 1} variant="outline">
+              <ArrowLeft/> Previous
+            </Button>
+            <Button onClick={handleNextRound} disabled={currentRound === numRounds} variant="outline">
+              Next <ArrowRight/>
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </header>
+        
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {players.map((player, playerIndex) => (
+          <Card key={player.id}>
+            <CardHeader>
+              <CardTitle>{player.name}</CardTitle>
+              <CardDescription>Total Score: {playerTotals[playerIndex]}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center justify-center gap-4">
+                <Button onClick={() => handleScoreChange(playerIndex, -1)} size="lg" variant="destructive"><Minus/></Button>
+                <span className="text-4xl font-bold w-24 text-center">{player.scores[currentRound-1]}</span>
+                <Button onClick={() => handleScoreChange(playerIndex, 1)} size="lg"><Plus/></Button>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      
+      <div className="flex justify-between items-center pt-4">
+          <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+          <Button onClick={() => setShowScoreboard(true)} variant="secondary">
+              <Trophy className="mr-2"/> View Full Scoreboard
+          </Button>
+      </div>
 
-      {players.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Scoreboard</CardTitle>
-            <CardDescription>Enter scores for each player per round. Totals are calculated automatically.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[150px] font-headline">Player</TableHead>
-                    {Array.from({ length: numRounds }, (_, i) => (
-                      <TableHead key={i} className="text-center font-headline">R{i + 1}</TableHead>
-                    ))}
-                    <TableHead className="text-right font-headline">Total</TableHead>
-                    <TableHead className="w-[50px]"><span className="sr-only">Actions</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {players.map((player, playerIndex) => (
-                    <TableRow key={player.id}>
-                      <TableCell className="font-medium font-body">{player.name}</TableCell>
-                      {player.scores.map((score, roundIndex) => (
-                        <TableCell key={roundIndex}>
-                          <Input
-                            type="number"
-                            className="min-w-[70px] text-center font-body"
-                            value={score}
-                            onChange={(e) => handleScoreChange(playerIndex, roundIndex, e.target.value)}
-                          />
-                        </TableCell>
-                      ))}
-                      <TableCell className="text-right font-bold text-lg text-primary font-body">{playerTotals[playerIndex]}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(player.id)}>
-                          <Trash2 className="h-4 w-4 text-muted-foreground" />
-                          <span className="sr-only">Remove {player.name}</span>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-          <CardFooter className="flex-col sm:flex-row gap-2 justify-between items-center">
-            <p className="text-sm text-muted-foreground">Manage rounds for all players.</p>
-            <div className="flex gap-2">
-              <Button onClick={handleAddRound} variant="outline">
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Round
-              </Button>
-              <Button onClick={handleRemoveLastRound} variant="destructive" disabled={numRounds === 0}>
-                <Undo className="mr-2 h-4 w-4" /> Remove Last Round
-              </Button>
-            </div>
-          </CardFooter>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Sparkles /> AI Game Analysis</CardTitle>
-            <CardDescription>Optionally add game rules and get AI-powered insights on the match.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <Textarea
-                placeholder="e.g., 'The game ends when a player reaches 100 points. The player with the lowest score wins.'"
-                value={gameRules}
-                onChange={(e) => setGameRules(e.target.value)}
-                className="font-body"
-            />
-        </CardContent>
-        <CardFooter>
-            <Button onClick={handleGetAiInsights} disabled={isLoadingAiInsights}>
-                {isLoadingAiInsights ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                    <Sparkles className="mr-2 h-4 w-4" />
-                )}
-                Get AI Insights
-            </Button>
-        </CardFooter>
-      </Card>
-
-
-      <AlertDialog open={showInsightsDialog} onOpenChange={setShowInsightsDialog}>
-        <AlertDialogContent>
+      <AlertDialog open={showScoreboard} onOpenChange={setShowScoreboard}>
+        <AlertDialogContent className="max-w-4xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-headline flex items-center gap-2"><Sparkles/> AI Game Analysis</AlertDialogTitle>
+            <AlertDialogTitle className="font-headline flex items-center gap-2"><Trophy/> Full Scoreboard</AlertDialogTitle>
             <AlertDialogDescription>
-              {isLoadingAiInsights ? (
-                <div className="flex justify-center items-center p-8">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-              ) : (
-                <p className="py-4 whitespace-pre-wrap font-body">{aiInsights}</p>
-              )}
+              Here are the scores for all rounds.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="font-headline">Player</TableHead>
+                  {Array.from({ length: numRounds }, (_, i) => (
+                    <TableHead key={i} className="text-center font-headline">R{i + 1}</TableHead>
+                  ))}
+                  <TableHead className="text-right font-headline">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {players.map((player, playerIndex) => (
+                  <TableRow key={player.id}>
+                    <TableCell className="font-medium">{player.name}</TableCell>
+                    {player.scores.map((score, roundIndex) => (
+                      <TableCell key={roundIndex} className="text-center">{score}</TableCell>
+                    ))}
+                    <TableCell className="text-right font-bold text-lg text-primary">{playerTotals[playerIndex]}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Close</AlertDialogCancel>
           </AlertDialogFooter>
