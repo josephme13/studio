@@ -371,7 +371,7 @@ export function Scoreboard() {
                   </Avatar>
                   {player.name}
                 </CardTitle>
-                <CardDescription>Total Score: {playerTotals[playerIndex]}</CardDescription>
+                <CardDescription className="text-white">Total Score: {playerTotals[playerIndex]}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
                 <div className="flex items-center justify-center gap-4">
