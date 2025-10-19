@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -47,6 +47,7 @@ import {
   Heart,
   Rocket,
   Star,
+  Zap,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -83,6 +84,11 @@ type Player = {
   color: string;
 };
 
+type HighScore = {
+  name: string;
+  score: number;
+};
+
 export function Scoreboard() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [newPlayerName, setNewPlayerName] = useState('');
@@ -94,6 +100,24 @@ export function Scoreboard() {
   const [isGameOver, setIsGameOver] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);
   const { toast } = useToast();
+  
+  const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
+  const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    try {
+      const storedOverallHighScore = localStorage.getItem('overallHighScore');
+      if (storedOverallHighScore) {
+        setOverallHighScore(JSON.parse(storedOverallHighScore));
+      }
+      const storedPlayerHighScores = localStorage.getItem('playerHighScores');
+      if (storedPlayerHighScores) {
+        setPlayerHighScores(JSON.parse(storedPlayerHighScores));
+      }
+    } catch (error) {
+      console.error("Failed to read from localStorage", error);
+    }
+  }, []);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() !== '') {
@@ -163,6 +187,34 @@ export function Scoreboard() {
   }
 
   const handleFinishGame = () => {
+    const newPlayerHighScores = {...playerHighScores};
+    let newOverallHighScore = overallHighScore ? {...overallHighScore} : null;
+
+    players.forEach((player, index) => {
+      const total = playerTotals[index];
+      
+      // Update player personal best
+      if (!newPlayerHighScores[player.name] || total > newPlayerHighScores[player.name]) {
+        newPlayerHighScores[player.name] = total;
+      }
+      
+      // Update overall high score
+      if (!newOverallHighScore || total > newOverallHighScore.score) {
+        newOverallHighScore = { name: player.name, score: total };
+      }
+    });
+
+    try {
+      localStorage.setItem('playerHighScores', JSON.stringify(newPlayerHighScores));
+      if (newOverallHighScore) {
+        localStorage.setItem('overallHighScore', JSON.stringify(newOverallHighScore));
+      }
+    } catch (error) {
+      console.error("Failed to write to localStorage", error);
+    }
+    
+    setPlayerHighScores(newPlayerHighScores);
+    setOverallHighScore(newOverallHighScore);
     setIsGameOver(true);
   }
 
@@ -171,6 +223,7 @@ export function Scoreboard() {
   const getWinners = () => {
     if (players.length === 0) return [];
     const maxScore = Math.max(...playerTotals);
+    if (maxScore === 0 && playerTotals.every(s => s === 0)) return [];
     return players.filter((player, index) => playerTotals[index] === maxScore);
   };
 
@@ -189,13 +242,15 @@ export function Scoreboard() {
                             {winners.map(w => w.name).join(' & ')}
                         </p>
                     </>
-                ) : (
+                ) : winners.length === 1 ? (
                     <>
                         <p className="text-2xl text-muted-foreground">Congratulations to the winner!</p>
                         <p className="font-headline text-4xl font-bold">
-                            {winners[0]?.name || 'N/A'}
+                            {winners[0]?.name}
                         </p>
                     </>
+                ) : (
+                    <p className="text-2xl text-muted-foreground">No clear winner this time. Better luck next game!</p>
                 )}
             </header>
 
@@ -253,10 +308,19 @@ export function Scoreboard() {
             <p className="text-muted-foreground mt-2">Set up your game and start tracking scores.</p>
         </header>
 
+        {overallHighScore && (
+          <Card className="bg-accent/20 border-accent">
+            <CardHeader className="text-center">
+              <CardTitle className="flex items-center justify-center gap-2 font-headline text-primary"><Zap /> Overall High Score</CardTitle>
+              <CardDescription className="text-lg">{overallHighScore.name}: <span className="font-bold text-white">{overallHighScore.score}</span> points</CardDescription>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Users />Player Setup</CardTitle>
-                <CardDescription>Add players and set the number of rounds for the game.</CardDescription>
+                <CardDescription>Add players and set the number of rounds for the game. Personal bests are shown for returning players.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex w-full items-center space-x-2">
@@ -319,6 +383,9 @@ export function Scoreboard() {
                                     </AvatarFallback>
                                 </Avatar>
                                 <span className="font-medium">{player.name}</span>
+                                {playerHighScores[player.name] !== undefined && (
+                                  <span className="text-xs text-muted-foreground">(Best: {playerHighScores[player.name]})</span>
+                                )}
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(player.id)}>
                                 <Trash2 className="h-4 w-4 text-muted-foreground" />
