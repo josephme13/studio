@@ -39,17 +39,54 @@ import {
   ArrowLeft,
   PartyPopper,
   RotateCcw,
+  User,
+  Crown,
+  Cat,
+  Dog,
+  Ghost,
+  Heart,
+  Rocket,
+  Star,
 } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+
+const avatars = [
+  { name: 'User', icon: <User /> },
+  { name: 'Crown', icon: <Crown /> },
+  { name: 'Cat', icon: <Cat /> },
+  { name: 'Dog', icon: <Dog /> },
+  { name: 'Ghost', icon: <Ghost /> },
+  { name: 'Heart', icon: <Heart /> },
+  { name: 'Rocket', icon: <Rocket /> },
+  { name: 'Star', icon: <Star /> },
+];
+
+const colors = [
+  'bg-red-500',
+  'bg-blue-500',
+  'bg-green-500',
+  'bg-yellow-500',
+  'bg-purple-500',
+  'bg-pink-500',
+  'bg-indigo-500',
+  'bg-orange-500',
+];
 
 type Player = {
   id: number;
   name: string;
   scores: number[];
+  avatar: string;
+  color: string;
 };
 
 export function Scoreboard() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [selectedAvatar, setSelectedAvatar] = useState(avatars[0].name);
+  const [selectedColor, setSelectedColor] = useState(colors[0]);
   const [numRounds, setNumRounds] = useState(10);
   const [currentRound, setCurrentRound] = useState(1);
   const [isGameStarted, setIsGameStarted] = useState(false);
@@ -63,6 +100,8 @@ export function Scoreboard() {
         id: Date.now(),
         name: newPlayerName.trim(),
         scores: Array(numRounds).fill(0),
+        avatar: selectedAvatar,
+        color: selectedColor,
       };
       setPlayers([...players, newPlayer]);
       setNewPlayerName('');
@@ -90,7 +129,6 @@ export function Scoreboard() {
       });
       return;
     }
-    // Initialize scores for all players for all rounds
     setPlayers(players.map(p => ({...p, scores: Array(numRounds).fill(0)})));
     setIsGameStarted(true);
     setIsGameOver(false);
@@ -137,7 +175,6 @@ export function Scoreboard() {
 
   const winners = getWinners();
 
-
   if (isGameOver) {
     return (
         <div className="space-y-8 max-w-4xl mx-auto text-center">
@@ -179,7 +216,16 @@ export function Scoreboard() {
                         <TableBody>
                             {players.map((player, playerIndex) => (
                                 <TableRow key={player.id} className={winners.some(w => w.id === player.id) ? 'bg-primary/20' : ''}>
-                                    <TableCell className="font-medium">{player.name}</TableCell>
+                                    <TableCell className="font-medium">
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className={cn('text-white', player.color)}>
+                                                <AvatarFallback className="bg-transparent">
+                                                  {avatars.find(a => a.name === player.avatar)?.icon}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            {player.name}
+                                        </div>
+                                    </TableCell>
                                     {player.scores.map((score, roundIndex) => (
                                         <TableCell key={roundIndex} className="text-center">{score}</TableCell>
                                     ))}
@@ -212,16 +258,44 @@ export function Scoreboard() {
                 <CardDescription>Add players and set the number of rounds for the game.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div className="flex w-full max-w-sm items-center space-x-2">
+                <div className="flex w-full items-center space-x-2">
                     <Input
-                    type="text"
-                    placeholder="Enter player name"
-                    value={newPlayerName}
-                    onChange={(e) => setNewPlayerName(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
+                      type="text"
+                      placeholder="Enter player name"
+                      value={newPlayerName}
+                      onChange={(e) => setNewPlayerName(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
                     />
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" className="w-auto">
+                                <Avatar className={cn('h-6 w-6 mr-2 text-white', selectedColor)}>
+                                    <AvatarFallback className="bg-transparent">
+                                        {avatars.find(a => a.name === selectedAvatar)?.icon}
+                                    </AvatarFallback>
+                                </Avatar>
+                                Choose
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto">
+                            <div className="grid grid-cols-4 gap-2 mb-4">
+                                {avatars.map(avatar => (
+                                    <Button key={avatar.name} variant={selectedAvatar === avatar.name ? 'default': 'outline'} size="icon" onClick={() => setSelectedAvatar(avatar.name)}>
+                                        {avatar.icon}
+                                    </Button>
+                                ))}
+                            </div>
+                            <div className="grid grid-cols-8 gap-2">
+                                {colors.map(color => (
+                                    <Button key={color} className={cn('w-6 h-6 rounded-full p-0 border-2', selectedColor === color ? 'border-ring' : 'border-transparent')} onClick={() => setSelectedColor(color)}>
+                                        <div className={cn('w-full h-full rounded-full', color)}></div>
+                                    </Button>
+                                ))}
+                            </div>
+                        </PopoverContent>
+                    </Popover>
                     <Button onClick={handleAddPlayer}>
-                        <Plus className="mr-2 h-4 w-4" /> Add Player
+                        <Plus className="mr-2 h-4 w-4" /> Add
                     </Button>
                 </div>
                 <div className="space-y-2">
@@ -237,7 +311,14 @@ export function Scoreboard() {
                 <ul className="space-y-2">
                     {players.map(player => (
                         <li key={player.id} className="flex items-center justify-between bg-secondary p-2 rounded-md">
-                            <span className="font-medium">{player.name}</span>
+                            <div className="flex items-center gap-3">
+                                <Avatar className={cn('h-8 w-8 text-white', player.color)}>
+                                    <AvatarFallback className="bg-transparent">
+                                        {avatars.find(a => a.name === player.avatar)?.icon}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <span className="font-medium">{player.name}</span>
+                            </div>
                             <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(player.id)}>
                                 <Trash2 className="h-4 w-4 text-muted-foreground" />
                             </Button>
@@ -278,10 +359,18 @@ export function Scoreboard() {
         
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {players.map((player, playerIndex) => (
-          <Card key={player.id}>
-            <CardHeader>
-              <CardTitle>{player.name}</CardTitle>
-              <CardDescription>Total Score: {playerTotals[playerIndex]}</CardDescription>
+          <Card key={player.id} style={{borderTop: `4px solid var(--player-color)`}} className={cn(player.color)} >
+             <style>{`:root { --player-color-class: ${player.color}; }`}</style>
+             <CardHeader>
+                <CardTitle className="flex items-center gap-3">
+                  <Avatar className={cn('h-10 w-10 text-white', player.color)}>
+                    <AvatarFallback className="bg-transparent text-xl">
+                      {avatars.find(a => a.name === player.avatar)?.icon}
+                    </AvatarFallback>
+                  </Avatar>
+                  {player.name}
+                </CardTitle>
+                <CardDescription>Total Score: {playerTotals[playerIndex]}</CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-center gap-4">
                 <Button onClick={() => handleScoreChange(playerIndex, -1)} size="lg" variant="destructive"><Minus/></Button>
@@ -321,7 +410,16 @@ export function Scoreboard() {
               <TableBody>
                 {players.map((player, playerIndex) => (
                   <TableRow key={player.id}>
-                    <TableCell className="font-medium">{player.name}</TableCell>
+                    <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                            <Avatar className={cn('h-8 w-8 text-white', player.color)}>
+                                <AvatarFallback className="bg-transparent">
+                                    {avatars.find(a => a.name === player.avatar)?.icon}
+                                </AvatarFallback>
+                            </Avatar>
+                            {player.name}
+                        </div>
+                    </TableCell>
                     {player.scores.map((score, roundIndex) => (
                       <TableCell key={roundIndex} className="text-center">{score}</TableCell>
                     ))}
@@ -339,3 +437,5 @@ export function Scoreboard() {
     </div>
   );
 }
+
+    
