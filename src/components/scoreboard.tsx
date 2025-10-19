@@ -37,6 +37,8 @@ import {
   Trophy,
   ArrowRight,
   ArrowLeft,
+  PartyPopper,
+  RotateCcw,
 } from 'lucide-react';
 
 type Player = {
@@ -51,6 +53,7 @@ export function Scoreboard() {
   const [numRounds, setNumRounds] = useState(10);
   const [currentRound, setCurrentRound] = useState(1);
   const [isGameStarted, setIsGameStarted] = useState(false);
+  const [isGameOver, setIsGameOver] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);
   const { toast } = useToast();
 
@@ -90,6 +93,7 @@ export function Scoreboard() {
     // Initialize scores for all players for all rounds
     setPlayers(players.map(p => ({...p, scores: Array(numRounds).fill(0)})));
     setIsGameStarted(true);
+    setIsGameOver(false);
   };
   
   const handleScoreChange = (playerIndex: number, amount: number) => {
@@ -113,13 +117,87 @@ export function Scoreboard() {
   
   const handleEndGame = () => {
     setIsGameStarted(false);
+    setIsGameOver(false);
     setPlayers([]);
     setCurrentRound(1);
     setNumRounds(10);
   }
 
-  const playerTotals = players.map(player => player.scores.reduce((sum, score) => sum + score, 0));
+  const handleFinishGame = () => {
+    setIsGameOver(true);
+  }
 
+  const playerTotals = players.map(player => player.scores.reduce((sum, score) => sum + score, 0));
+  
+  const getWinners = () => {
+    if (players.length === 0) return [];
+    const maxScore = Math.max(...playerTotals);
+    return players.filter((player, index) => playerTotals[index] === maxScore);
+  };
+
+  const winners = getWinners();
+
+
+  if (isGameOver) {
+    return (
+        <div className="space-y-8 max-w-4xl mx-auto text-center">
+            <header className="space-y-4">
+                <Trophy className="mx-auto h-24 w-24 text-yellow-400" />
+                <h1 className="font-headline text-5xl font-bold text-primary">Game Over!</h1>
+                {winners.length > 1 ? (
+                    <>
+                        <p className="text-2xl text-muted-foreground">It's a tie!</p>
+                        <p className="font-headline text-4xl font-bold">
+                            {winners.map(w => w.name).join(' & ')}
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <p className="text-2xl text-muted-foreground">Congratulations to the winner!</p>
+                        <p className="font-headline text-4xl font-bold">
+                            {winners[0]?.name || 'N/A'}
+                        </p>
+                    </>
+                )}
+            </header>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Final Scoreboard</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="font-headline">Player</TableHead>
+                                {Array.from({ length: numRounds }, (_, i) => (
+                                    <TableHead key={i} className="text-center font-headline">R{i + 1}</TableHead>
+                                ))}
+                                <TableHead className="text-right font-headline">Total</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {players.map((player, playerIndex) => (
+                                <TableRow key={player.id} className={winners.some(w => w.id === player.id) ? 'bg-primary/20' : ''}>
+                                    <TableCell className="font-medium">{player.name}</TableCell>
+                                    {player.scores.map((score, roundIndex) => (
+                                        <TableCell key={roundIndex} className="text-center">{score}</TableCell>
+                                    ))}
+                                    <TableCell className="text-right font-bold text-lg text-primary">{playerTotals[playerIndex]}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
+            <Button onClick={handleEndGame} size="lg">
+                <RotateCcw /> New Game
+            </Button>
+        </div>
+    );
+  }
+  
   if (!isGameStarted) {
     return (
       <div className="space-y-8 max-w-2xl mx-auto">
@@ -186,9 +264,15 @@ export function Scoreboard() {
             <Button onClick={handlePreviousRound} disabled={currentRound === 1} variant="outline">
               <ArrowLeft/> Previous
             </Button>
-            <Button onClick={handleNextRound} disabled={currentRound === numRounds} variant="outline">
-              Next <ArrowRight/>
-            </Button>
+            {currentRound === numRounds ? (
+                <Button onClick={handleFinishGame}>
+                    <PartyPopper/> Finish Game
+                </Button>
+            ) : (
+                <Button onClick={handleNextRound} variant="outline">
+                    Next <ArrowRight/>
+                </Button>
+            )}
           </div>
         </header>
         
