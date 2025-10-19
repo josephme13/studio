@@ -51,6 +51,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { Separator } from './ui/separator';
 
 const avatars = [
   { name: 'User', icon: <User /> },
@@ -372,10 +373,25 @@ export function Scoreboard() {
                 </CardTitle>
                 <CardDescription>Total Score: {playerTotals[playerIndex]}</CardDescription>
             </CardHeader>
-            <CardContent className="flex items-center justify-center gap-4">
-                <Button onClick={() => handleScoreChange(playerIndex, -1)} size="lg" variant="destructive"><Minus/></Button>
-                <span className="text-4xl font-bold w-24 text-center">{player.scores[currentRound-1]}</span>
-                <Button onClick={() => handleScoreChange(playerIndex, 1)} size="lg"><Plus/></Button>
+            <CardContent className="flex flex-col gap-4">
+                <div className="flex items-center justify-center gap-4">
+                    <Button onClick={() => handleScoreChange(playerIndex, -1)} size="lg" variant="destructive"><Minus/></Button>
+                    <span className="text-4xl font-bold w-24 text-center">{player.scores[currentRound-1]}</span>
+                    <Button onClick={() => handleScoreChange(playerIndex, 1)} size="lg"><Plus/></Button>
+                </div>
+                <Separator/>
+                <div className="flex justify-center gap-2">
+                    <div className="flex gap-1">
+                        <Button onClick={() => handleScoreChange(playerIndex, -3)} variant="outline" size="sm">-3</Button>
+                        <Button onClick={() => handleScoreChange(playerIndex, -2)} variant="outline" size="sm">-2</Button>
+                        <Button onClick={() => handleScoreChange(playerIndex, -1)} variant="outline" size="sm">-1</Button>
+                    </div>
+                    <div className="flex gap-1">
+                        <Button onClick={() => handleScoreChange(playerIndex, 1)} variant="outline" size="sm">+1</Button>
+                        <Button onClick={() => handleScoreChange(playerIndex, 2)} variant="outline" size="sm">+2</Button>
+                        <Button onClick={() => handleScoreChange(playerIndex, 3)} variant="outline" size="sm">+3</Button>
+                    </div>
+                </div>
             </CardContent>
           </Card>
         ))}
@@ -437,5 +453,3 @@ export function Scoreboard() {
     </div>
   );
 }
-
-    
