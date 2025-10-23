@@ -48,6 +48,7 @@ import {
   Rocket,
   Star,
   Zap,
+  Dices,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -103,6 +104,21 @@ export function Scoreboard() {
   
   const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
   const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
+
+  const [showDiceRoller, setShowDiceRoller] = useState(false);
+  const [diceResult, setDiceResult] = useState<number | null>(null);
+  const [rolling, setRolling] = useState(false);
+
+  const handleRollDice = (sides: number) => {
+    setRolling(true);
+    setDiceResult(null);
+    setTimeout(() => {
+        const result = Math.floor(Math.random() * sides) + 1;
+        setDiceResult(result);
+        setRolling(false);
+    }, 300);
+  };
+
 
   useEffect(() => {
     try {
@@ -466,9 +482,14 @@ export function Scoreboard() {
       
       <div className="flex justify-between items-center pt-4">
           <Button onClick={handleEndGame} variant="destructive">End Game</Button>
-          <Button onClick={() => setShowScoreboard(true)} variant="secondary">
-              <Trophy className="mr-2"/> View Full Scoreboard
-          </Button>
+          <div className='flex gap-2'>
+            <Button onClick={() => setShowDiceRoller(true)} variant="secondary">
+                <Dices className="mr-2"/> Dice Roller
+            </Button>
+            <Button onClick={() => setShowScoreboard(true)} variant="secondary">
+                <Trophy className="mr-2"/> View Full Scoreboard
+            </Button>
+          </div>
       </div>
 
       <AlertDialog open={showScoreboard} onOpenChange={setShowScoreboard}>
@@ -514,6 +535,39 @@ export function Scoreboard() {
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Close</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDiceRoller} onOpenChange={setShowDiceRoller}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-headline flex items-center gap-2"><Dices /> Dice Roller</AlertDialogTitle>
+            <AlertDialogDescription>
+              Select a die to roll.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="flex items-center justify-center h-24">
+            {rolling ? (
+              <div className="animate-spin">
+                <Dices className="h-16 w-16 text-primary" />
+              </div>
+            ) : diceResult !== null ? (
+              <div className="text-6xl font-bold text-primary">{diceResult}</div>
+            ) : (
+              <div className="text-muted-foreground">Roll a die</div>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Button onClick={() => handleRollDice(4)} variant="outline">d4</Button>
+            <Button onClick={() => handleRollDice(6)} variant="outline">d6</Button>
+            <Button onClick={() => handleRollDice(8)} variant="outline">d8</Button>
+            <Button onClick={() => handleRollDice(10)} variant="outline">d10</Button>
+            <Button onClick={() => handleRollDice(12)} variant="outline">d12</Button>
+            <Button onClick={() => handleRollDice(20)} variant="outline">d20</Button>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDiceResult(null)}>Close</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
