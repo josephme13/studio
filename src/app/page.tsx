@@ -1,3 +1,4 @@
+
 import { GameCard } from '@/components/game-card';
 import { Dices, Trophy, ListOrdered, Timer, Shuffle } from 'lucide-react';
 
@@ -39,7 +40,7 @@ export default function Home() {
           description="Countdown timers, stopwatches, and turn management for any game."
         />
         <GameCard
-          href="#"
+          href="/randomizers"
           icon={<Shuffle className="h-10 w-10" />}
           title="Randomizers"
           description="Coin flips, spinners, and random number generators for house rules and tie-breakers."
