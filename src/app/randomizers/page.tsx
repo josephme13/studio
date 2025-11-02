@@ -120,11 +120,17 @@ function WheelSpinner() {
     setRotation(newRotation);
 
     setTimeout(() => {
-      const degreesPerOption = 360 / options.length;
+      const numOptions = options.length;
+      const degreesPerOption = 360 / numOptions;
       const finalAngle = newRotation % 360;
-      // Adjust for the pointer being at the top (pointing down)
-      const correctedAngle = (360 - finalAngle + 90) % 360;
-      const winnerIndex = Math.floor(correctedAngle / degreesPerOption);
+      
+      // The pointer is at 270 degrees (pointing down). We need to find which segment is under it.
+      const pointerAngle = 270;
+      
+      // Calculate the effective angle of the wheel's "0" position after rotation.
+      const effectiveAngle = (360 - finalAngle + pointerAngle) % 360;
+      
+      const winnerIndex = Math.floor(effectiveAngle / degreesPerOption);
       
       setWinner(options[winnerIndex]);
       setIsSpinning(false);
