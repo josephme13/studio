@@ -18,6 +18,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,6 +37,7 @@ import {
   ArrowRight,
   RotateCcw,
   Trophy,
+  Info,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -261,6 +271,29 @@ export function Phase10Scoreboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="icon">
+                  <Info />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Phase 10 Phases</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    A list of all 10 phases in the game.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <ol className="list-decimal list-inside space-y-2">
+                  {PHASES.map((phase, index) => (
+                    <li key={index}>
+                      <span className="font-semibold">Phase {index + 1}:</span> {phase}
+                    </li>
+                  ))}
+                </ol>
+                <AlertDialogCancel>Close</AlertDialogCancel>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button onClick={handleResetGame} variant="destructive">End Game</Button>
             <Button onClick={handleNextRound}>
                 Next Round <ArrowRight className="ml-2" />
