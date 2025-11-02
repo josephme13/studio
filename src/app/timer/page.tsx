@@ -1,13 +1,22 @@
+
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Progress } from '@/components/ui/progress';
-import { Home, Play, Pause, RotateCcw, Timer as TimerIcon, Hourglass, Users } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Home, Play, Pause, RotateCcw, Timer as TimerIcon, Hourglass, Users, Flag } from 'lucide-react';
 import Link from 'next/link';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+const formatTime = (timeInMs: number) => {
+    const minutes = Math.floor(timeInMs / 60000).toString().padStart(2, '0');
+    const seconds = Math.floor((timeInMs % 60000) / 1000).toString().padStart(2, '0');
+    const milliseconds = Math.floor((timeInMs % 1000) / 10).toString().padStart(2, '0');
+    return `${minutes}:${seconds}.${milliseconds}`;
+};
 
 function CountdownTimer() {
   const [initialTime, setInitialTime] = useState(60);
@@ -57,7 +66,7 @@ function CountdownTimer() {
     }
   }
 
-  const formatTime = (seconds: number) => {
+  const formatCountdownTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
@@ -96,7 +105,7 @@ function CountdownTimer() {
                     cy="128"
                 />
             </svg>
-           <span className="font-headline text-6xl font-bold text-primary">{formatTime(timeLeft)}</span>
+           <span className="font-headline text-6xl font-bold text-primary">{formatCountdownTime(timeLeft)}</span>
         </div>
 
         <div className="flex w-full items-center justify-center gap-4">
@@ -123,6 +132,113 @@ function CountdownTimer() {
   );
 }
 
+function Stopwatch() {
+    const [time, setTime] = useState(0);
+    const [isActive, setIsActive] = useState(false);
+    const [laps, setLaps] = useState<number[]>([]);
+    const animationFrameId = useRef<number>();
+
+    const updateTimer = useCallback(() => {
+        setTime(prevTime => prevTime + 10);
+        animationFrameId.current = requestAnimationFrame(updateTimer);
+    }, []);
+
+    useEffect(() => {
+        if (isActive) {
+            animationFrameId.current = requestAnimationFrame(updateTimer);
+        } else {
+            if (animationFrameId.current) {
+                cancelAnimationFrame(animationFrameId.current);
+            }
+        }
+
+        return () => {
+            if (animationFrameId.current) {
+                cancelAnimationFrame(animationFrameId.current);
+            }
+        };
+    }, [isActive, updateTimer]);
+
+    const handleStartPause = () => {
+        setIsActive(!isActive);
+    };
+
+    const handleReset = () => {
+        setIsActive(false);
+        setTime(0);
+        setLaps([]);
+    };
+
+    const handleLap = () => {
+        if (isActive) {
+            setLaps(prevLaps => [...prevLaps, time]);
+        }
+    };
+    
+    const overallTime = time;
+    const lastLapTime = laps.length > 0 ? laps[laps.length - 1] : 0;
+    const currentLapTime = overallTime - lastLapTime;
+
+
+  return (
+    <Card className="w-full max-w-lg">
+      <CardHeader>
+        <CardTitle className="flex items-center justify-center text-2xl gap-2">
+            <Hourglass /> Stopwatch
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col items-center gap-4">
+        <div className="w-full flex flex-col items-center gap-2 mb-4">
+             <span className="font-headline text-7xl font-bold text-primary">{formatTime(time)}</span>
+             <p className="text-muted-foreground text-xl">
+                Lap {laps.length + 1}: {formatTime(currentLapTime)}
+             </p>
+        </div>
+
+        <div className="flex w-full items-center justify-center gap-4">
+            <Button onClick={handleStartPause} size="lg" className="w-28">
+              {isActive ? <Pause className="mr-2"/> : <Play className="mr-2"/>}
+              {isActive ? 'Pause' : 'Start'}
+            </Button>
+             <Button onClick={handleLap} size="lg" variant="secondary" className="w-28" disabled={!isActive}>
+                <Flag className="mr-2"/> Lap
+            </Button>
+            <Button onClick={handleReset} size="lg" variant="outline" className="w-28">
+                <RotateCcw className="mr-2"/> Reset
+            </Button>
+        </div>
+
+        {laps.length > 0 && (
+            <ScrollArea className="h-40 w-full mt-4">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Lap</TableHead>
+                            <TableHead>Time</TableHead>
+                            <TableHead className="text-right">Total</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {laps.map((lapTime, index) => {
+                            const previousLap = index > 0 ? laps[index - 1] : 0;
+                            const lapDuration = lapTime - previousLap;
+                            return (
+                                <TableRow key={index}>
+                                    <TableCell>Lap {index + 1}</TableCell>
+                                    <TableCell>{formatTime(lapDuration)}</TableCell>
+                                    <TableCell className="text-right">{formatTime(lapTime)}</TableCell>
+                                </TableRow>
+                            )
+                        }).reverse()}
+                    </TableBody>
+                </Table>
+            </ScrollArea>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function TimerPage() {
   return (
     <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
@@ -138,14 +254,14 @@ export default function TimerPage() {
       <Tabs defaultValue="timer" className="w-full max-w-lg">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="timer"><TimerIcon className="mr-2"/>Timer</TabsTrigger>
-          <TabsTrigger value="stopwatch" disabled><Hourglass className="mr-2"/>Stopwatch</TabsTrigger>
+          <TabsTrigger value="stopwatch"><Hourglass className="mr-2"/>Stopwatch</TabsTrigger>
           <TabsTrigger value="turn-tracker" disabled><Users className="mr-2"/>Turn Tracker</TabsTrigger>
         </TabsList>
         <TabsContent value="timer" className="mt-6">
           <CountdownTimer />
         </TabsContent>
-        <TabsContent value="stopwatch">
-            {/* Stopwatch component will go here */}
+        <TabsContent value="stopwatch" className="mt-6">
+            <Stopwatch />
         </TabsContent>
         <TabsContent value="turn-tracker">
             {/* Turn tracker component will go here */}
