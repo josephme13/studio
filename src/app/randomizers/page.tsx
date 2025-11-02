@@ -5,10 +5,13 @@ import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Home, Repeat, CircleDollarSign, Trash2, Plus, ArrowRight, Star } from 'lucide-react';
+import { Home, Repeat, CircleDollarSign, Trash2, Plus, Star, BrainCircuit, Hash } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 function CoinFlip() {
   const [result, setResult] = useState<'Heads' | 'Tails' | null>(null);
@@ -124,7 +127,6 @@ function WheelSpinner() {
       const degreesPerOption = 360 / numOptions;
       const finalAngle = newRotation % 360;
       
-      // The pointer is at the top, which corresponds to 270 degrees in SVG coordinate system.
       const pointerAngle = 270;
       
       const effectiveAngle = (360 - finalAngle + pointerAngle) % 360;
@@ -133,7 +135,7 @@ function WheelSpinner() {
       
       setWinner(options[winnerIndex]);
       setIsSpinning(false);
-    }, 2000); // Corresponds to the animation duration
+    }, 2000); 
   };
 
   const segmentPath = (index: number, total: number) => {
@@ -257,6 +259,101 @@ function WheelSpinner() {
   );
 }
 
+function RandomNumberGenerator() {
+  const [min, setMin] = useState(1);
+  const [max, setMax] = useState(100);
+  const [count, setCount] = useState(1);
+  const [allowDuplicates, setAllowDuplicates] = useState(true);
+  const [results, setResults] = useState<number[]>([]);
+  const { toast } = useToast();
+
+  const handleGenerate = () => {
+    const minVal = Number(min);
+    const maxVal = Number(max);
+    const numCount = Number(count);
+
+    if (isNaN(minVal) || isNaN(maxVal) || isNaN(numCount)) {
+        toast({ variant: 'destructive', title: 'Invalid Input', description: 'Please enter valid numbers for all fields.' });
+        return;
+    }
+    if (minVal >= maxVal) {
+        toast({ variant: 'destructive', title: 'Invalid Range', description: 'Min value must be less than max value.' });
+        return;
+    }
+    if (numCount <= 0) {
+        toast({ variant: 'destructive', title: 'Invalid Count', description: 'Number of results must be positive.' });
+        return;
+    }
+    if (!allowDuplicates && numCount > (maxVal - minVal + 1)) {
+        toast({ variant: 'destructive', title: 'Invalid Settings', description: 'Cannot generate that many unique numbers from the given range.' });
+        return;
+    }
+
+    let generated = new Set<number>();
+    if (allowDuplicates) {
+        const newResults = [];
+        for (let i = 0; i < numCount; i++) {
+            newResults.push(Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal);
+        }
+        setResults(newResults);
+    } else {
+        while (generated.size < numCount) {
+            generated.add(Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal);
+        }
+        setResults(Array.from(generated));
+    }
+  };
+
+  return (
+    <Card className="w-full max-w-lg">
+      <CardHeader>
+        <CardTitle className="flex items-center justify-center text-2xl gap-2">
+          <Hash /> Random Number Generator
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col items-center gap-6">
+        <div className="w-full space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label htmlFor="min">Min Value</Label>
+                    <Input id="min" type="number" value={min} onChange={(e) => setMin(parseInt(e.target.value, 10))} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="max">Max Value</Label>
+                    <Input id="max" type="number" value={max} onChange={(e) => setMax(parseInt(e.target.value, 10))} />
+                </div>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="count">Number of Results</Label>
+                <Input id="count" type="number" value={count} min="1" onChange={(e) => setCount(Math.max(1, parseInt(e.target.value, 10)))} />
+            </div>
+            <div className="flex items-center space-x-2">
+                <Switch id="allow-duplicates" checked={allowDuplicates} onCheckedChange={setAllowDuplicates} />
+                <Label htmlFor="allow-duplicates">Allow Duplicates</Label>
+            </div>
+        </div>
+        
+        <Button onClick={handleGenerate} size="lg">
+          <BrainCircuit className="mr-2" /> Generate
+        </Button>
+
+        {results.length > 0 && (
+          <div className="w-full text-center space-y-2 pt-4 border-t">
+              <h3 className="font-headline text-xl">Results:</h3>
+              <div className="flex flex-wrap justify-center gap-4 p-4 rounded-lg bg-secondary">
+                {results.map((res, index) => (
+                    <span key={index} className="font-mono text-2xl font-bold text-primary bg-background px-3 py-1 rounded-md shadow-sm">
+                        {res}
+                    </span>
+                ))}
+              </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 
 export default function RandomizersPage() {
   return (
@@ -271,9 +368,10 @@ export default function RandomizersPage() {
       </div>
 
       <Tabs defaultValue="coin-flip" className="w-full max-w-6xl">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="coin-flip"><CircleDollarSign className="mr-2"/>Coin Flip</TabsTrigger>
             <TabsTrigger value="wheel-spinner"><Star className="mr-2"/>Wheel Spinner</TabsTrigger>
+            <TabsTrigger value="rng"><Hash className="mr-2"/>Random Number</TabsTrigger>
         </TabsList>
         <TabsContent value="coin-flip" className="mt-6 flex justify-center">
             <CoinFlip />
@@ -281,7 +379,12 @@ export default function RandomizersPage() {
         <TabsContent value="wheel-spinner" className="mt-6">
             <WheelSpinner />
         </TabsContent>
+        <TabsContent value="rng" className="mt-6 flex justify-center">
+            <RandomNumberGenerator />
+        </TabsContent>
       </Tabs>
     </main>
   );
 }
+
+    
