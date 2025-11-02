@@ -62,6 +62,13 @@ function UserProfileButton() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/history">
+            <History className="mr-2 h-4 w-4" />
+            <span>Game History</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
           <span>Log out</span>
@@ -105,14 +112,6 @@ export default function Home() {
           title="Points-Based Scorecard"
           description="Race to a target score. Ideal for games where the first to a point total wins."
         />
-        {user && (
-          <GameCard
-            href="/history"
-            icon={<History className="h-10 w-10" />}
-            title="Game History"
-            description="Review your past games and see who came out on top."
-          />
-        )}
         <GameCard
           href="/dice-roller"
           icon={<Dices className="h-10 w-10" />}
