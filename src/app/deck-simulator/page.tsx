@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Home, Layers, Shuffle, RotateCcw, Users, Plus, Trash2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -88,24 +88,14 @@ export default function DeckSimulatorPage() {
   const [discardPile, setDiscardPile] = useState<CardType[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [newPlayerName, setNewPlayerName] = useState('');
-  const [isGameStarted, setIsGameStarted] = useState(false);
   const { toast } = useToast();
 
   const initialDeck = useMemo(() => createDeck(), []);
 
-  const resetAndShuffleDeck = () => {
-    setDeck(shuffleDeck(initialDeck));
-    setDrawnCard(null);
-    setDiscardPile([]);
-    setPlayers(players.map(p => ({ ...p, hand: [] })));
-  };
-
   useEffect(() => {
-    if (isGameStarted) {
-      resetAndShuffleDeck();
-    }
+    resetGame();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isGameStarted, initialDeck]);
+  }, []);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() !== '' && players.length < 6) {
@@ -121,21 +111,15 @@ export default function DeckSimulatorPage() {
   };
 
   const handleRemovePlayer = (id: number) => {
+    const playerToRemove = players.find(p => p.id === id);
+    if (playerToRemove) {
+      // Return player's cards to the deck
+      const newDeck = [...deck, ...playerToRemove.hand];
+      setDeck(shuffleDeck(newDeck));
+    }
     setPlayers(players.filter(p => p.id !== id));
   };
   
-  const handleStartGame = () => {
-    if (players.length < 1) {
-        toast({
-            variant: "destructive",
-            title: "No Players",
-            description: "Add at least one player to start."
-        });
-        return;
-    }
-    setIsGameStarted(true);
-  };
-
   const handleDrawCard = () => {
     let currentDeck = [...deck];
     if (currentDeck.length === 0) {
@@ -183,7 +167,7 @@ export default function DeckSimulatorPage() {
     setDeck(tempDeck);
   };
 
-  const handleShuffle = () => {
+  const handleShuffleAll = () => {
     const allCards = [
         ...deck, 
         ...discardPile, 
@@ -197,55 +181,12 @@ export default function DeckSimulatorPage() {
     toast({ title: "Deck Reshuffled", description: "All cards have been collected and reshuffled."});
   };
 
-  const handleReset = () => {
-    setIsGameStarted(false);
-    setPlayers([]);
-    setNewPlayerName('');
-    setDeck([]);
+  const resetGame = () => {
+    setDeck(shuffleDeck(initialDeck));
     setDrawnCard(null);
     setDiscardPile([]);
-  };
-  
-  if (!isGameStarted) {
-    return (
-        <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
-            <div className="absolute top-4 left-4">
-                <Link href="/" passHref><Button variant="outline"><Home className="mr-2 h-4 w-4" />Home</Button></Link>
-            </div>
-            <Card className="w-full max-w-lg">
-                <CardHeader>
-                    <CardTitle className="font-headline flex items-center justify-center gap-2 text-3xl">
-                       <Users/> Player Setup
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex w-full items-center space-x-2">
-                        <Input
-                            type="text"
-                            placeholder="Enter player name"
-                            value={newPlayerName}
-                            onChange={(e) => setNewPlayerName(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
-                        />
-                        <Button onClick={handleAddPlayer}><Plus className="mr-2 h-4 w-4" /> Add</Button>
-                    </div>
-                    <ul className="space-y-2">
-                        {players.map(player => (
-                            <li key={player.id} className="flex items-center justify-between bg-secondary p-2 rounded-md">
-                                <span className="font-medium">{player.name}</span>
-                                <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(player.id)}>
-                                    <Trash2 className="h-4 w-4 text-muted-foreground" />
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                </CardContent>
-                <CardFooter>
-                    <Button onClick={handleStartGame} className="w-full" size="lg" disabled={players.length === 0}>Start Game <ArrowRight className="ml-2"/></Button>
-                </CardFooter>
-            </Card>
-        </main>
-    );
+    setPlayers([]);
+    setNewPlayerName('');
   }
 
   return (
@@ -259,13 +200,51 @@ export default function DeckSimulatorPage() {
         </Link>
       </div>
 
-      <div className="flex w-full max-w-6xl flex-col items-center gap-8">
+      <div className="flex w-full max-w-7xl flex-col items-center gap-8">
         <header className="text-center">
           <h1 className="font-headline text-5xl font-bold text-primary">Card Deck Simulator</h1>
           <p className="mt-2 text-lg text-muted-foreground">Standard 52-card deck</p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 w-full">
+        {/* Player Setup */}
+        <Card className="w-full">
+            <CardHeader>
+                <CardTitle className="flex items-center justify-center gap-2 text-2xl">
+                   <Users/> Player Setup
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+                <div className="flex w-full items-center justify-center space-x-2">
+                    <Input
+                        className="max-w-xs"
+                        type="text"
+                        placeholder="Enter player name"
+                        value={newPlayerName}
+                        onChange={(e) => setNewPlayerName(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
+                    />
+                    <Button onClick={handleAddPlayer}><Plus className="mr-2 h-4 w-4" /> Add Player</Button>
+                    <Button onClick={resetGame} size="lg" variant="ghost">
+                        <RotateCcw className="mr-2"/> New Game
+                    </Button>
+                </div>
+                 {players.length > 0 && (
+                    <ul className="flex flex-wrap justify-center gap-2">
+                        {players.map(player => (
+                            <li key={player.id} className="flex items-center justify-between bg-secondary p-2 rounded-md">
+                                <span className="font-medium">{player.name}</span>
+                                <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(player.id)}>
+                                    <Trash2 className="h-4 w-4 text-muted-foreground" />
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </CardContent>
+        </Card>
+
+        {/* The Table */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 w-full items-start">
             {/* Deck */}
             <div className="flex flex-col items-center gap-2">
                 <h2 className="font-headline text-2xl">Deck</h2>
@@ -273,71 +252,73 @@ export default function DeckSimulatorPage() {
                     {deck.length > 0 ? (
                         <>
                             <CardBack className="absolute transform transition-transform hover:-translate-y-2 cursor-pointer" onClick={handleDrawCard}/>
-                            {deck.length > 1 && <div className="absolute top-1 left-1"><CardBack /></div>}
-                            {deck.length > 2 && <div className="absolute top-2 left-2"><CardBack /></div>}
+                            {deck.length > 1 && <div className="absolute top-1 left-1 -z-10"><CardBack className="opacity-80"/></div>}
+                            {deck.length > 2 && <div className="absolute top-2 left-2 -z-20"><CardBack className="opacity-60"/></div>}
                         </>
                      ) : <div className="h-80 w-56 flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>No cards left</p></div>}
                 </div>
                 <p>{deck.length} cards remaining</p>
+                <Button onClick={handleDrawCard} size="lg">
+                    <Layers className="mr-2"/> Draw Card
+                </Button>
             </div>
 
-            {/* Drawn Card */}
-             <div className="flex flex-col items-center gap-2">
-                <h2 className="font-headline text-2xl">Last Drawn</h2>
-                <div className="h-80 w-56 flex items-center justify-center">
-                  {drawnCard ? <CardFace card={drawnCard} className="w-full h-full"/> : <div className="h-full w-full flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>Draw a card</p></div>}
+            {/* Drawn Card & Discard Pile */}
+             <div className="flex flex-col items-center gap-6">
+                <div className="flex flex-col items-center gap-2">
+                    <h2 className="font-headline text-2xl">Last Drawn</h2>
+                    <div className="h-80 w-56 flex items-center justify-center">
+                      {drawnCard ? <CardFace card={drawnCard} className="w-full h-full"/> : <div className="h-full w-full flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>Draw a card</p></div>}
+                    </div>
                 </div>
-                <p>&nbsp;</p>
-            </div>
 
-            {/* Discard Pile */}
-             <div className="flex flex-col items-center gap-2">
-                <h2 className="font-headline text-2xl">Discard Pile</h2>
-                <div className="relative w-56 h-80">
-                    {discardPile.length > 0 ? (
-                        <>
-                            <CardFace card={discardPile[0]} className="absolute w-full h-full" />
-                             {discardPile.length > 1 && <div className="absolute top-1 left-1 -z-10 w-full h-full"><CardFace card={discardPile[1]} className="w-full h-full" /></div>}
-                             {discardPile.length > 2 && <div className="absolute top-2 left-2 -z-20 w-full h-full"><CardFace card={discardPile[2]} className="w-full h-full" /></div>}
-                        </>
-                    ) : <div className="h-80 w-56 flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>Empty</p></div>}
+                 <div className="flex flex-col items-center gap-2">
+                    <h2 className="font-headline text-2xl">Discard Pile</h2>
+                    <div className="relative w-56 h-80">
+                        {discardPile.length > 0 ? (
+                            <>
+                                <CardFace card={discardPile[0]} className="absolute w-full h-full" />
+                                 {discardPile.length > 1 && <div className="absolute top-1 left-1 -z-10 w-full h-full"><CardFace card={discardPile[1]} className="w-full h-full opacity-80" /></div>}
+                                 {discardPile.length > 2 && <div className="absolute top-2 left-2 -z-20 w-full h-full"><CardFace card={discardPile[2]} className="w-full h-full opacity-60" /></div>}
+                            </>
+                        ) : <div className="h-80 w-56 flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>Empty</p></div>}
+                    </div>
+                    <p>{discardPile.length} cards in discard</p>
                 </div>
-                <p>{discardPile.length} cards in discard</p>
             </div>
-        </div>
 
-        <div className="flex gap-4 mt-4">
-            <Button onClick={handleDrawCard} size="lg">
-                <Layers className="mr-2"/> Draw Card
-            </Button>
-             <Button onClick={handleShuffle} size="lg" variant="outline">
-                <Shuffle className="mr-2"/> Reshuffle All
-            </Button>
-             <Button onClick={handleReset} size="lg" variant="ghost">
-                <RotateCcw className="mr-2"/> New Game
-            </Button>
-        </div>
-
-        <div className="flex gap-2 mt-2">
-            <Button onClick={() => handleDealCards(2)} variant="secondary">Deal 2</Button>
-            <Button onClick={() => handleDealCards(5)} variant="secondary">Deal 5</Button>
-            <Button onClick={() => handleDealCards(7)} variant="secondary">Deal 7</Button>
+             {/* Actions */}
+             <div className="flex flex-col items-center gap-4">
+                <h2 className="font-headline text-2xl">Game Actions</h2>
+                <div className="flex flex-col gap-2 w-48">
+                    <Button onClick={() => handleDealCards(2)} variant="secondary">Deal 2 Cards</Button>
+                    <Button onClick={() => handleDealCards(5)} variant="secondary">Deal 5 Cards</Button>
+                    <Button onClick={() => handleDealCards(7)} variant="secondary">Deal 7 Cards</Button>
+                </div>
+                <Separator className="my-4 w-48"/>
+                <Button onClick={handleShuffleAll} size="lg" variant="outline" className="w-48">
+                    <Shuffle className="mr-2"/> Reshuffle All
+                </Button>
+            </div>
         </div>
         
         <Separator className="my-6" />
 
+        {/* Player Hands */}
         <div className="w-full space-y-6">
             <h2 className="text-center font-headline text-3xl">Player Hands</h2>
-            {players.map(player => (
+            {players.length > 0 ? players.map(player => (
                 <div key={player.id}>
                     <h3 className="text-xl font-bold mb-2">{player.name}'s Hand ({player.hand.length} cards)</h3>
                     <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-muted/50 p-4 min-h-[14rem]">
                         {player.hand.length > 0 ? player.hand.map((card, index) => (
                             <CardFace key={index} card={card} />
-                        )) : <p className="text-muted-foreground">No cards yet. Deal to players to begin.</p>}
+                        )) : <p className="text-muted-foreground">No cards yet. Deal cards to this player.</p>}
                     </div>
                 </div>
-            ))}
+            )) : (
+              <p className="text-center text-muted-foreground">Add some players to get started!</p>
+            )}
         </div>
       </div>
     </main>
