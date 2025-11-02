@@ -2,7 +2,7 @@
 'use client';
 
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History, Target } from 'lucide-react';
+import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History, Target, LayoutGrid } from 'lucide-react';
 import { useUser, useFirebase } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -118,6 +118,12 @@ export default function Home() {
           icon={<Target className="h-10 w-10" />}
           title="Phase 10 Scorecard"
           description="Track phases and scores for Phase 10."
+        />
+         <GameCard
+          href="/play/yahtzee"
+          icon={<LayoutGrid className="h-10 w-10" />}
+          title="Yahtzee Scorecard"
+          description="The classic shake, score, and shout game tracker."
         />
         <GameCard
           href="/dice-roller"
