@@ -144,10 +144,10 @@ export default function Home() {
           description="Review your past battles and victories."
         />
          <GameCard
-          href="/play/by-total"
-          icon={<Trophy className="h-10 w-10" />}
-          title="Points-Based Scorecard"
-          description="A simple scorecard for games where you race to a target score."
+          href="/play/by-round"
+          icon={<ListOrdered className="h-10 w-10" />}
+          title="Round-Based Scorecard"
+          description="The classic way to track scores over multiple rounds."
         />
       </div>
     </main>
