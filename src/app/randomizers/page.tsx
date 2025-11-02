@@ -208,8 +208,8 @@ function WheelSpinner() {
             <CardContent className="flex flex-col items-center gap-6">
                 <div className="relative w-[300px] h-[300px] flex items-center justify-center">
                     <div 
-                        className="absolute w-full h-full transition-transform duration-[6000ms] ease-out"
-                        style={{ transform: `rotate(${rotation}deg)` }}
+                        className="absolute w-full h-full transition-transform duration-[6000ms]"
+                        style={{ transform: `rotate(${rotation}deg)`, transitionTimingFunction: 'cubic-bezier(0.25, 0.1, 0.25, 1)' }}
                     >
                       <svg ref={wheelRef} viewBox="0 0 300 300" className="w-full h-full">
                           <g>
