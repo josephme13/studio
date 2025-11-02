@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -86,6 +85,8 @@ type Player = {
   scores: number[];
   avatar: string;
   color: string;
+  score: number; // for by-total
+  currentRoundScore: number; // for by-total
 };
 
 type HighScore = {
@@ -93,7 +94,11 @@ type HighScore = {
   score: number;
 };
 
-export function Scoreboard() {
+type ScoreboardProps = {
+  gameType: 'by-round' | 'by-total';
+};
+
+export function Scoreboard({ gameType }: ScoreboardProps) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [newPlayerName, setNewPlayerName] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState(avatars[0].name);
@@ -109,22 +114,28 @@ export function Scoreboard() {
   
   const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
   const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
+  
+  // For "by-total" game
+  const [targetScore, setTargetScore] = useState(500);
+  const [winner, setWinner] = useState<Player | null>(null);
+
 
   useEffect(() => {
-    if (!user) return; // Don't run if user isn't logged in.
+    if (!user) return;
+    const highScoreType = gameType === 'by-round' ? `_${user.uid}` : `_total_${user.uid}`;
     try {
-      const storedOverallHighScore = localStorage.getItem(`overallHighScore_${user.uid}`);
+      const storedOverallHighScore = localStorage.getItem(`overallHighScore${highScoreType}`);
       if (storedOverallHighScore) {
         setOverallHighScore(JSON.parse(storedOverallHighScore));
       }
-      const storedPlayerHighScores = localStorage.getItem(`playerHighScores_${user.uid}`);
+      const storedPlayerHighScores = localStorage.getItem(`playerHighScores${highScoreType}`);
       if (storedPlayerHighScores) {
         setPlayerHighScores(JSON.parse(storedPlayerHighScores));
       }
     } catch (error) {
       console.error("Failed to read from localStorage", error);
     }
-  }, [user]);
+  }, [user, gameType]);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() !== '') {
@@ -134,6 +145,8 @@ export function Scoreboard() {
         scores: Array(numRounds).fill(0),
         avatar: selectedAvatar,
         color: selectedColor,
+        score: 0,
+        currentRoundScore: 0
       };
       setPlayers([...players, newPlayer]);
       setNewPlayerName('');
@@ -153,29 +166,61 @@ export function Scoreboard() {
       });
       return;
     }
-    if (numRounds <= 0) {
+    if (gameType === 'by-round' && numRounds <= 0) {
+        toast({
+            variant: 'destructive',
+            title: 'Invalid Rounds',
+            description: 'Please set a positive number of rounds.',
+        });
+        return;
+    }
+     if (gameType === 'by-total' && targetScore <= 0) {
       toast({
         variant: 'destructive',
-        title: 'Invalid Rounds',
-        description: 'Please set a positive number of rounds.',
+        title: 'Invalid Target Score',
+        description: 'Please set a positive target score.',
       });
       return;
     }
-    setPlayers(players.map(p => ({...p, scores: Array(numRounds).fill(0)})));
+    
+    setPlayers(players.map(p => ({
+        ...p, 
+        scores: Array(numRounds).fill(0),
+        score: 0,
+        currentRoundScore: 0
+    })));
+    setCurrentRound(1);
     setIsGameStarted(true);
     setIsGameOver(false);
+    setWinner(null);
   };
   
   const handleScoreChange = (playerIndex: number, amount: number) => {
     const newPlayers = [...players];
-    const newScore = newPlayers[playerIndex].scores[currentRound - 1] + amount;
-    newPlayers[playerIndex].scores[currentRound - 1] = newScore;
+    if (gameType === 'by-round') {
+        const newScore = newPlayers[playerIndex].scores[currentRound - 1] + amount;
+        newPlayers[playerIndex].scores[currentRound - 1] = newScore;
+    } else { // by-total
+        const newRoundScore = newPlayers[playerIndex].currentRoundScore + amount;
+        newPlayers[playerIndex].currentRoundScore = newRoundScore;
+    }
     setPlayers(newPlayers);
   };
 
   const handleNextRound = () => {
-    if (currentRound < numRounds) {
-      setCurrentRound(currentRound + 1);
+    if (gameType === 'by-round') {
+        if (currentRound < numRounds) {
+            setCurrentRound(currentRound + 1);
+        }
+    } else { // by-total
+        const newPlayers = players.map(p => ({
+            ...p,
+            score: p.score + p.currentRoundScore,
+            currentRoundScore: 0
+        }));
+        setPlayers(newPlayers);
+        setCurrentRound(currentRound + 1);
+        checkWinner(newPlayers);
     }
   };
 
@@ -191,16 +236,34 @@ export function Scoreboard() {
     setPlayers([]);
     setCurrentRound(1);
     setNumRounds(10);
+    setTargetScore(500);
+    setWinner(null);
   }
 
-  const handleFinishGame = () => {
-    if (user && firestore) {
+  const checkWinner = (currentPlayers: Player[]) => {
+    const potentialWinner = currentPlayers.find(p => p.score >= targetScore);
+    if (potentialWinner) {
+      const maxScore = Math.max(...currentPlayers.map(p => p.score));
+      const actualWinners = currentPlayers.filter(p => p.score === maxScore);
+      handleFinishGame(actualWinners);
+    }
+  }
+
+  const handleFinishGame = (finalWinners: Player[]) => {
+     if (user && firestore) {
       const gameData = {
         userId: user.uid,
         createdAt: serverTimestamp(),
-        numRounds,
-        players,
-        playerTotals: players.map(player => player.scores.reduce((sum, score) => sum + score, 0))
+        gameType: gameType,
+        numRounds: gameType === 'by-round' ? numRounds : currentRound,
+        targetScore: gameType === 'by-total' ? targetScore : null,
+        players: players.map(p => ({
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            color: p.color,
+            scores: gameType === 'by-round' ? p.scores : [p.score + p.currentRoundScore] // Simplify for history
+        })),
       };
       const gamesCollectionRef = collection(firestore, `users/${user.uid}/games`);
       addDocumentNonBlocking(gamesCollectionRef, gameData);
@@ -210,19 +273,21 @@ export function Scoreboard() {
       });
     }
 
-
+    const highScoreType = gameType === 'by-round' ? `_${user?.uid}` : `_total_${user?.uid}`;
     const newPlayerHighScores = {...playerHighScores};
     let newOverallHighScore = overallHighScore ? {...overallHighScore} : null;
 
+    const currentTotals = players.map(player => 
+        gameType === 'by-round'
+        ? player.scores.reduce((sum, score) => sum + score, 0)
+        : player.score + player.currentRoundScore
+    );
+
     players.forEach((player, index) => {
-      const total = playerTotals[index];
-      
-      // Update player personal best
+      const total = currentTotals[index];
       if (!newPlayerHighScores[player.name] || total > newPlayerHighScores[player.name]) {
         newPlayerHighScores[player.name] = total;
       }
-      
-      // Update overall high score
       if (!newOverallHighScore || total > newOverallHighScore.score) {
         newOverallHighScore = { name: player.name, score: total };
       }
@@ -230,9 +295,9 @@ export function Scoreboard() {
 
     if (user) {
       try {
-        localStorage.setItem(`playerHighScores_${user.uid}`, JSON.stringify(newPlayerHighScores));
+        localStorage.setItem(`playerHighScores${highScoreType}`, JSON.stringify(newPlayerHighScores));
         if (newOverallHighScore) {
-          localStorage.setItem(`overallHighScore_${user.uid}`, JSON.stringify(newOverallHighScore));
+          localStorage.setItem(`overallHighScore${highScoreType}`, JSON.stringify(newOverallHighScore));
         }
       } catch (error) {
         console.error("Failed to write to localStorage", error);
@@ -242,15 +307,20 @@ export function Scoreboard() {
     setPlayerHighScores(newPlayerHighScores);
     setOverallHighScore(newOverallHighScore);
     setIsGameOver(true);
+    setWinner(finalWinners[0]); // For single winner display logic
   }
 
-  const playerTotals = players.map(player => player.scores.reduce((sum, score) => sum + score, 0));
+  const playerTotals = players.map(player => 
+    gameType === 'by-round'
+        ? player.scores.reduce((sum, score) => sum + score, 0)
+        : player.score
+  );
   
   const getWinners = () => {
     if (players.length === 0) return [];
     const maxScore = Math.max(...playerTotals);
     if (maxScore === 0 && playerTotals.every(s => s === 0)) return [];
-    return players.filter((player, index) => playerTotals[index] === maxScore);
+    return players.filter((_, index) => playerTotals[index] === maxScore);
   };
 
   const winners = getWinners();
@@ -289,7 +359,7 @@ export function Scoreboard() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="font-headline">Player</TableHead>
-                                {Array.from({ length: numRounds }, (_, i) => (
+                                {gameType === 'by-round' && Array.from({ length: numRounds }, (_, i) => (
                                     <TableHead key={i} className="text-center font-headline">R{i + 1}</TableHead>
                                 ))}
                                 <TableHead className="text-right font-headline">Total</TableHead>
@@ -308,10 +378,12 @@ export function Scoreboard() {
                                             {player.name}
                                         </div>
                                     </TableCell>
-                                    {player.scores.map((score, roundIndex) => (
+                                    {gameType === 'by-round' && player.scores.map((score, roundIndex) => (
                                         <TableCell key={roundIndex} className="text-center">{score}</TableCell>
                                     ))}
-                                    <TableCell className="text-right font-bold text-lg text-primary">{playerTotals[playerIndex]}</TableCell>
+                                    <TableCell className="text-right font-bold text-lg text-primary">{
+                                        gameType === 'by-round' ? playerTotals[playerIndex] : player.score + player.currentRoundScore
+                                    }</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -327,11 +399,14 @@ export function Scoreboard() {
   }
   
   if (!isGameStarted) {
+    const title = gameType === 'by-round' ? "Round-Based Scorecard" : "Points-Based Scorecard";
+    const description = gameType === 'by-round' ? "Set up your game and start tracking scores." : "Set up your game and race to the target score.";
+
     return (
       <div className="space-y-8 max-w-2xl mx-auto">
         <header className="text-center">
-            <h1 className="font-headline text-5xl font-bold text-primary">Round-Based Scorecard</h1>
-            <p className="text-muted-foreground mt-2">Set up your game and start tracking scores.</p>
+            <h1 className="font-headline text-5xl font-bold text-primary">{title}</h1>
+            <p className="text-muted-foreground mt-2">{description}</p>
         </header>
 
         {overallHighScore && user && (
@@ -362,7 +437,7 @@ export function Scoreboard() {
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Users />Player Setup</CardTitle>
-                <CardDescription>Add players and set the number of rounds for the game. {user && "Personal bests are shown for returning players."}</CardDescription>
+                <CardDescription>Add players and configure the game. {user && "Personal bests are shown for returning players."}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex w-full items-center space-x-2">
@@ -405,15 +480,30 @@ export function Scoreboard() {
                         <Plus className="mr-2 h-4 w-4" /> Add
                     </Button>
                 </div>
-                <div className="space-y-2">
-                    <label htmlFor='numRounds' className="text-sm font-medium">Number of Rounds</label>
-                    <Input
-                        id="numRounds"
-                        type="number"
-                        value={numRounds}
-                        onChange={(e) => setNumRounds(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                        className="w-24"
-                    />
+                 <div className="space-y-2">
+                    {gameType === 'by-round' ? (
+                        <>
+                            <label htmlFor='numRounds' className="text-sm font-medium">Number of Rounds</label>
+                            <Input
+                                id="numRounds"
+                                type="number"
+                                value={numRounds}
+                                onChange={(e) => setNumRounds(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                className="w-24"
+                            />
+                        </>
+                    ) : (
+                        <>
+                            <label htmlFor='targetScore' className="text-sm font-medium">Target Score</label>
+                            <Input
+                                id="targetScore"
+                                type="number"
+                                value={targetScore}
+                                onChange={(e) => setTargetScore(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                className="w-24"
+                            />
+                        </>
+                    )}
                 </div>
                 <ul className="space-y-2">
                     {players.map(player => (
@@ -443,7 +533,76 @@ export function Scoreboard() {
       </div>
     );
   }
+  
+  if (gameType === 'by-total') {
+    return (
+        <div className="space-y-6">
+            <header className="flex justify-between items-center">
+                <div>
+                  <h1 className="font-headline text-4xl font-bold text-primary">Round {currentRound}</h1>
+                  <p className="text-muted-foreground">First to {targetScore} points wins. Enter scores for this round.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+                    <Button onClick={handleNextRound}>
+                        Next Round <ArrowRight className="ml-2" />
+                    </Button>
+                </div>
+              </header>
+              
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {players.map((player, playerIndex) => (
+                <Card key={player.id} className={cn(player.color)} >
+                  <CardHeader>
+                      <CardTitle className="flex items-center gap-3">
+                        <Avatar className={cn('h-10 w-10 text-white', player.color)}>
+                          <AvatarFallback className="bg-transparent text-xl">
+                            {avatars.find(a => a.name === player.avatar)?.icon}
+                          </AvatarFallback>
+                        </Avatar>
+                        {player.name}
+                      </CardTitle>
+                      <CardDescription className="text-white font-bold">Total Score: {player.score}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-4">
+                    <p className="text-sm text-white/80 -mt-4">Round Score:</p>
+                      <div className="flex items-center justify-center gap-4">
+                          <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="secondary"><Minus/></Button>
+                          <span className="text-4xl font-bold w-24 text-center">{player.currentRoundScore}</span>
+                          <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="secondary"><Plus/></Button>
+                      </div>
+                      <Separator/>
+                       <div className="flex justify-center gap-2 flex-wrap">
+                            <Button onClick={() => handleScoreChange(playerIndex, 5)} variant="secondary" size="sm">+5</Button>
+                            <Button onClick={() => handleScoreChange(playerIndex, 10)} variant="secondary" size="sm">+10</Button>
+                            <Button onClick={() => handleScoreChange(playerIndex, 25)} variant="secondary" size="sm">+25</Button>
+                            <Button onClick={() => handleScoreChange(playerIndex, 50)} variant="secondary" size="sm">+50</Button>
+                       </div>
+                       <div className="flex justify-center gap-2">
+                            <Input 
+                                type="number"
+                                placeholder="Add points"
+                                className="w-32 text-center"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        const value = parseInt((e.target as HTMLInputElement).value, 10);
+                                        if (!isNaN(value)) {
+                                            handleScoreChange(playerIndex, value);
+                                            (e.target as HTMLInputElement).value = '';
+                                        }
+                                    }
+                                }}
+                            />
+                       </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+    )
+  }
 
+  // by-round game view
   return (
     <div className="space-y-6">
        <header className="flex justify-between items-center">
@@ -456,7 +615,7 @@ export function Scoreboard() {
               <ArrowLeft/> Previous
             </Button>
             {currentRound === numRounds ? (
-                <Button onClick={handleFinishGame}>
+                <Button onClick={() => handleFinishGame(getWinners())}>
                     <PartyPopper/> Finish Game
                 </Button>
             ) : (

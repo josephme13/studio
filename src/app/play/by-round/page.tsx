@@ -14,7 +14,9 @@ export default function ByRoundPage() {
           </Button>
         </Link>
       </div>
-      <Scoreboard />
+      <div className="pt-16">
+        <Scoreboard gameType="by-round" />
+      </div>
     </main>
   );
 }

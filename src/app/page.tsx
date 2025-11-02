@@ -1,7 +1,7 @@
 'use client';
 
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History } from 'lucide-react';
+import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History, Settings2 } from 'lucide-react';
 import { useUser, useFirebase } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -98,20 +98,21 @@ export default function Home() {
           <UserProfileButton />
         </div>
       </header>
+      
+      <div className="w-full max-w-5xl mb-12">
+        <GameCard
+            href="/play/setup"
+            icon={<Settings2 className="h-12 w-12" />}
+            title="Set Up a New Game"
+            description="Create a custom game session by combining scorecards, timers, and dice."
+        />
+      </div>
+
+      <div className="w-full max-w-5xl text-center mb-6">
+        <h2 className="font-headline text-3xl font-bold text-primary">Or Use a Standalone Tool</h2>
+      </div>
 
       <div className="grid w-full max-w-5xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <GameCard
-          href="/play/by-round"
-          icon={<ListOrdered className="h-10 w-10" />}
-          title="Round-Based Scorecard"
-          description="Track scores round by round. Perfect for games like golf or card games with fixed rounds."
-        />
-        <GameCard
-          href="/play/by-total"
-          icon={<Trophy className="h-10 w-10" />}
-          title="Points-Based Scorecard"
-          description="Race to a target score. Ideal for games where the first to a point total wins."
-        />
         <GameCard
           href="/dice-roller"
           icon={<Dices className="h-10 w-10" />}
@@ -135,6 +136,18 @@ export default function Home() {
           icon={<Layers className="h-10 w-10" />}
           title="Card Deck Simulator"
           description="Draw from a standard 52-card deck, with shuffling and deck presets."
+        />
+        <GameCard
+          href="/history"
+          icon={<History className="h-10 w-10" />}
+          title="Game History"
+          description="Review your past battles and victories."
+        />
+         <GameCard
+          href="/play/by-total"
+          icon={<Trophy className="h-10 w-10" />}
+          title="Points-Based Scorecard"
+          description="A simple scorecard for games where you race to a target score."
         />
       </div>
     </main>
