@@ -1,6 +1,6 @@
 
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered, Timer, Shuffle } from 'lucide-react';
+import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers } from 'lucide-react';
 
 export default function Home() {
   return (
@@ -44,6 +44,12 @@ export default function Home() {
           icon={<Shuffle className="h-10 w-10" />}
           title="Randomizers"
           description="Coin flips, spinners, and random number generators for house rules and tie-breakers."
+        />
+         <GameCard
+          href="/deck-simulator"
+          icon={<Layers className="h-10 w-10" />}
+          title="Card Deck Simulator"
+          description="Draw from a standard 52-card deck, with shuffling and deck presets."
         />
       </div>
     </main>
