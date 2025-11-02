@@ -1,7 +1,7 @@
 'use client';
 
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History, Settings2 } from 'lucide-react';
+import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History, Target } from 'lucide-react';
 import { useUser, useFirebase } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -99,55 +99,48 @@ export default function Home() {
         </div>
       </header>
       
-      <div className="w-full max-w-5xl mb-12">
-        <GameCard
-            href="/play/setup"
-            icon={<Settings2 className="h-12 w-12" />}
-            title="Set Up a New Game"
-            description="Create a custom game session by combining scorecards, timers, and dice."
-        />
-      </div>
-
-      <div className="w-full max-w-5xl text-center mb-6">
-        <h2 className="font-headline text-3xl font-bold text-primary">Or Use a Standalone Tool</h2>
-      </div>
-
       <div className="grid w-full max-w-5xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <GameCard
+          href="/play/by-round"
+          icon={<ListOrdered className="h-10 w-10" />}
+          title="Round-Based Scorecard"
+          description="The classic way to track scores over multiple rounds."
+        />
+        <GameCard
+          href="/play/by-total"
+          icon={<Target className="h-10 w-10" />}
+          title="Points-Based Scorecard"
+          description="Race to a target score to determine the winner."
+        />
         <GameCard
           href="/dice-roller"
           icon={<Dices className="h-10 w-10" />}
           title="Dice Roller"
-          description="A dedicated page for all your dice rolling needs. Supports various dice types."
+          description="A dedicated page for all your dice rolling needs."
         />
         <GameCard
           href="/timer"
           icon={<Timer className="h-10 w-10" />}
           title="Timer & Turn Tracker"
-          description="Countdown timers, stopwatches, and turn management for any game."
+          description="Countdown timers, stopwatches, and turn management."
         />
          <GameCard
           href="/randomizers"
           icon={<Shuffle className="h-10 w-10" />}
           title="Randomizers"
-          description="Coin flips, spinners, and random number generators for tie-breakers."
+          description="Coin flips, spinners, and random number generators."
         />
          <GameCard
           href="/deck-simulator"
           icon={<Layers className="h-10 w-10" />}
           title="Card Deck Simulator"
-          description="Draw from a standard 52-card deck, with shuffling and deck presets."
+          description="Draw from a standard 52-card deck, with shuffling and presets."
         />
         <GameCard
           href="/history"
           icon={<History className="h-10 w-10" />}
           title="Game History"
           description="Review your past battles and victories."
-        />
-         <GameCard
-          href="/play/by-round"
-          icon={<ListOrdered className="h-10 w-10" />}
-          title="Round-Based Scorecard"
-          description="The classic way to track scores over multiple rounds."
         />
       </div>
     </main>
