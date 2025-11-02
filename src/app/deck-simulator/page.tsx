@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Home, Layers, Shuffle, RotateCcw, Users, Plus, Trash2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 
 type Suit = 'hearts' | 'diamonds' | 'clubs' | 'spades';
@@ -72,14 +71,13 @@ const CardFace = ({ card, className }: { card: CardType, className?: string }) =
     );
 };
 
-const CardBack = ({ className, isCompact = false }: { className?: string, isCompact?: boolean }) => (
+const CardBack = ({ className }: { className?: string }) => (
     <div className={cn(
-        "flex items-center justify-center rounded-lg border-2 bg-blue-500 p-2 shadow-md",
-        isCompact ? "h-48 w-36" : "h-80 w-56",
+        "flex h-80 w-56 items-center justify-center rounded-lg border-2 bg-blue-500 p-2 shadow-md",
         className
     )}>
         <div className="h-full w-full rounded-md border-2 border-blue-300 bg-blue-400 flex items-center justify-center">
-            <Layers className={cn("text-blue-200", isCompact ? "h-16 w-16" : "h-24 w-24")} />
+            <Layers className="h-24 w-24 text-blue-200" />
         </div>
     </div>
 );
@@ -98,13 +96,22 @@ export default function DeckSimulatorPage() {
   useEffect(() => {
     if (isGameStarted) {
       setDeck(shuffleDeck(initialDeck));
+      setDrawnCard(null);
+      setDiscardPile([]);
+      setPlayers(players.map(p => ({ ...p, hand: [] })));
     }
   }, [isGameStarted, initialDeck]);
 
   const handleAddPlayer = () => {
-    if (newPlayerName.trim() !== '') {
+    if (newPlayerName.trim() !== '' && players.length < 6) {
         setPlayers([...players, { id: Date.now(), name: newPlayerName.trim(), hand: [] }]);
         setNewPlayerName('');
+    } else if (players.length >= 6) {
+        toast({
+            variant: "destructive",
+            title: "Max Players Reached",
+            description: "You can add a maximum of 6 players."
+        });
     }
   };
 
@@ -121,16 +128,14 @@ export default function DeckSimulatorPage() {
         });
         return;
     }
-    setPlayers(players.map(p => ({ ...p, hand: [] })));
     setIsGameStarted(true);
-    setDrawnCard(null);
-    setDiscardPile([]);
   };
 
   const handleDrawCard = () => {
     let currentDeck = [...deck];
     if (currentDeck.length === 0) {
         if (discardPile.length > 0) {
+            toast({ title: "Reshuffling...", description: "Deck is empty. Shuffling discard pile."});
             currentDeck = shuffleDeck(discardPile);
             setDiscardPile([]);
         } else {
@@ -148,13 +153,17 @@ export default function DeckSimulatorPage() {
   };
 
   const handleDealCards = (numToDeal: number) => {
+    if (players.length === 0) {
+        toast({ variant: 'destructive', title: 'No Players!', description: `Add players before dealing.`});
+        return;
+    }
     if (deck.length < players.length * numToDeal) {
         toast({ variant: 'destructive', title: 'Not enough cards!', description: `Cannot deal ${numToDeal} cards to ${players.length} players.`});
         return;
     }
 
     const updatedPlayers = [...players];
-    const tempDeck = [...deck];
+    let tempDeck = [...deck];
 
     for (let i = 0; i < numToDeal; i++) {
         for (let j = 0; j < updatedPlayers.length; j++) {
@@ -170,7 +179,13 @@ export default function DeckSimulatorPage() {
   };
 
   const handleShuffle = () => {
-    setDeck(shuffleDeck([...deck, ...discardPile, ...players.flatMap(p => p.hand)]));
+    const allCards = [
+        ...deck, 
+        ...discardPile, 
+        ...(drawnCard ? [drawnCard] : []),
+        ...players.flatMap(p => p.hand)
+    ];
+    setDeck(shuffleDeck(allCards));
     setPlayers(players.map(p => ({ ...p, hand: [] })));
     setDrawnCard(null);
     setDiscardPile([]);
@@ -221,7 +236,7 @@ export default function DeckSimulatorPage() {
                     </ul>
                 </CardContent>
                 <CardFooter>
-                    <Button onClick={handleStartGame} className="w-full" size="lg">Start Game <ArrowRight className="ml-2"/></Button>
+                    <Button onClick={handleStartGame} className="w-full" size="lg" disabled={players.length === 0}>Start Game <ArrowRight className="ml-2"/></Button>
                 </CardFooter>
             </Card>
         </main>
@@ -253,8 +268,8 @@ export default function DeckSimulatorPage() {
                     {deck.length > 0 ? (
                         <>
                             <CardBack className="absolute transform transition-transform hover:-translate-y-2 cursor-pointer" onClick={handleDrawCard}/>
-                            {deck.length > 1 && <CardBack className="absolute top-1 left-1" />}
-                            {deck.length > 2 && <CardBack className="absolute top-2 left-2" />}
+                            {deck.length > 1 && <div className="absolute top-1 left-1"><CardBack /></div>}
+                            {deck.length > 2 && <div className="absolute top-2 left-2"><CardBack /></div>}
                         </>
                      ) : <div className="h-80 w-56 flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>No cards left</p></div>}
                 </div>
@@ -277,8 +292,8 @@ export default function DeckSimulatorPage() {
                     {discardPile.length > 0 ? (
                         <>
                             <CardFace card={discardPile[0]} className="absolute w-full h-full" />
-                             {discardPile.length > 1 && <CardFace card={discardPile[1]} className="absolute top-1 left-1 -z-10 w-full h-full" />}
-                             {discardPile.length > 2 && <CardFace card={discardPile[2]} className="absolute top-2 left-2 -z-20 w-full h-full" />}
+                             {discardPile.length > 1 && <div className="absolute top-1 left-1 -z-10 w-full h-full"><CardFace card={discardPile[1]} className="w-full h-full" /></div>}
+                             {discardPile.length > 2 && <div className="absolute top-2 left-2 -z-20 w-full h-full"><CardFace card={discardPile[2]} className="w-full h-full" /></div>}
                         </>
                     ) : <div className="h-80 w-56 flex items-center justify-center rounded-xl border-2 border-dashed bg-muted/50"><p>Empty</p></div>}
                 </div>
@@ -311,10 +326,10 @@ export default function DeckSimulatorPage() {
             {players.map(player => (
                 <div key={player.id}>
                     <h3 className="text-xl font-bold mb-2">{player.name}'s Hand ({player.hand.length} cards)</h3>
-                    <div className="flex flex-wrap gap-2 rounded-lg bg-muted/50 p-4 min-h-[14rem]">
+                    <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-muted/50 p-4 min-h-[14rem]">
                         {player.hand.length > 0 ? player.hand.map((card, index) => (
                             <CardFace key={index} card={card} />
-                        )) : <p className="text-muted-foreground">No cards yet.</p>}
+                        )) : <p className="text-muted-foreground">No cards yet. Deal to players to begin.</p>}
                     </div>
                 </div>
             ))}
