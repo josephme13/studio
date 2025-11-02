@@ -124,17 +124,16 @@ function WheelSpinner() {
       const degreesPerOption = 360 / numOptions;
       const finalAngle = newRotation % 360;
       
-      // The pointer is at 270 degrees (pointing down). We need to find which segment is under it.
+      // The pointer is at the top, which corresponds to 270 degrees in SVG coordinate system.
       const pointerAngle = 270;
       
-      // Calculate the effective angle of the wheel's "0" position after rotation.
       const effectiveAngle = (360 - finalAngle + pointerAngle) % 360;
       
       const winnerIndex = Math.floor(effectiveAngle / degreesPerOption);
       
       setWinner(options[winnerIndex]);
       setIsSpinning(false);
-    }, 6000); // Corresponds to the animation duration
+    }, 2000); // Corresponds to the animation duration
   };
 
   const segmentPath = (index: number, total: number) => {
@@ -208,7 +207,7 @@ function WheelSpinner() {
             <CardContent className="flex flex-col items-center gap-6">
                 <div className="relative w-[300px] h-[300px] flex items-center justify-center">
                     <div 
-                        className="absolute w-full h-full transition-transform duration-[6000ms]"
+                        className="absolute w-full h-full transition-transform duration-[2000ms]"
                         style={{ transform: `rotate(${rotation}deg)`, transitionTimingFunction: 'cubic-bezier(0.25, 0.1, 0.25, 1)' }}
                     >
                       <svg ref={wheelRef} viewBox="0 0 300 300" className="w-full h-full">
@@ -232,7 +231,7 @@ function WheelSpinner() {
                       </svg>
                     </div>
                     {/* Pointer */}
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2" style={{clipPath: 'polygon(50% 100%, 0 0, 100% 0)'}}>
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2" style={{clipPath: 'polygon(50% 0, 100% 100%, 0 100%)', transform: 'rotate(180deg)'}}>
                       <div className="w-8 h-8 bg-primary"></div>
                     </div>
                 </div>
