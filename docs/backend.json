@@ -24,11 +24,17 @@
           "type": "string",
           "description": "The timestamp indicating when the user account was created.",
           "format": "date-time"
+        },
+        "savedDecks": {
+            "type": "array",
+            "description": "An array of deckId references that the user has saved.",
+            "items": {
+                "type": "string"
+            }
         }
       },
       "required": [
         "id",
-        "username",
         "email",
         "createdAt"
       ]
@@ -143,6 +149,42 @@
         "playerId",
         "roundId"
       ]
+    },
+    "Deck": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Deck",
+      "type": "object",
+      "description": "Represents a custom or standard deck of cards.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the deck." },
+        "name": { "type": "string", "description": "The name of the deck." },
+        "type": { "type": "string", "enum": ["standard", "uno", "custom"], "description": "The type of deck." },
+        "cards": {
+          "type": "array",
+          "description": "The cards in the deck.",
+          "items": { "type": "object" }
+        },
+        "createdBy": { "type": "string", "description": "The UID of the user who created the deck." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation." }
+      },
+      "required": ["id", "name", "type", "cards", "createdBy", "createdAt"]
+    },
+    "GameSession": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "GameSession",
+        "type": "object",
+        "description": "Represents an active game session with a deck.",
+        "properties": {
+            "id": { "type": "string", "description": "Unique identifier for the session." },
+            "deckId": { "type": "string", "description": "Reference to the deck being used." },
+            "cardsRemaining": { "type": "array", "items": { "type": "object" }},
+            "drawnCards": { "type": "array", "items": { "type": "object" }},
+            "discardPile": { "type": "array", "items": { "type": "object" }},
+            "playerHands": { "type": "object" },
+            "currentPlayerIndex": { "type": "number" },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "deckId", "createdAt"]
     }
   },
   "auth": {
@@ -265,8 +307,28 @@
             }
           ]
         }
+      },
+      {
+        "path": "/decks/{deckId}",
+        "definition": {
+          "entityName": "Deck",
+          "schema": { "$ref": "#/backend/entities/Deck" },
+          "description": "Stores standard decks and user-created custom decks. Standard decks are public, while custom decks are owned by users.",
+          "params": [{"name": "deckId", "description": "The unique identifier of the deck."}]
+        }
+      },
+      {
+        "path": "/sessions/{sessionId}",
+        "definition": {
+          "entityName": "GameSession",
+          "schema": { "$ref": "#/backend/entities/GameSession" },
+          "description": "Stores the ephemeral state of an active card game session.",
+          "params": [{"name": "sessionId", "description": "The unique identifier for the game session."}]
+        }
       }
     ],
     "reasoning": "This Firestore structure prioritizes security and scalability for the ScoreMaster application, focusing on user authentication and score tracking. It leverages path-based ownership for user-specific data and avoids hierarchical authorization dependencies.\n\n*   **Users Collection:** The `/users/{userId}` collection stores user profiles. Access is restricted to the authenticated user.\n*   **Games Collection:** The `/users/{userId}/games/{gameId}` collection stores game sessions created by each user. This establishes path-based ownership, ensuring only the authenticated user can access their own games. The `userId` field in the `Game` entity is redundant but is included for clarity.\n*   **Players Collection:** The `/users/{userId}/games/{gameId}/players/{playerId}` collection stores player data for each game. This structure maintains the path-based ownership from the `Game` entity, ensuring only the owner of the game can create and manage the players.\n*   **Rounds Collection:** The `/users/{userId}/games/{gameId}/rounds/{roundId}` collection stores round data for each game. This structure extends path-based ownership, ensuring only the owner of the game can create and manage rounds.\n*   **Scores Collection:** The `/users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}` collection stores score data for each round. This structure enforces the established path-based ownership, ensuring only the owner of the game can create and manage scores.\n\n**Authorization Independence:**\n\nThis structure achieves authorization independence by using path-based ownership. Rules can verify `request.auth.uid == userId` to ensure only the authenticated user can access data within their `/users/{userId}` path. This eliminates the need for `get()` calls to parent documents to determine authorization, simplifying security rules and enabling atomic operations.\n\n**QAPs Support:**\n\n*   **Secure List Operations:** The path-based ownership ensures secure list operations. Rules can restrict `list` operations to only the authenticated user's path (`/users/{userId}/...`), preventing unauthorized access to other users' data.\n\n**Invariants:**\n\n*   Ownership is enforced by the path structure. Timestamps can be validated in rules during creation. Data consistency is maintained by Firestore's ACID properties."
   }
 }
+
+    
