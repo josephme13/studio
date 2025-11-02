@@ -552,7 +552,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
               
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {players.map((player, playerIndex) => (
-                <Card key={player.id} className={cn(player.color)} >
+                <Card key={player.id}>
                   <CardHeader>
                       <CardTitle className="flex items-center gap-3">
                         <Avatar className={cn('h-10 w-10 text-white', player.color)}>
@@ -562,14 +562,14 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
                         </Avatar>
                         {player.name}
                       </CardTitle>
-                      <CardDescription className="text-white font-bold">Total Score: {player.score}</CardDescription>
+                      <CardDescription>Total Score: {player.score}</CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-4">
-                    <p className="text-sm text-white/80 -mt-4">Round Score:</p>
+                    <p className="text-sm text-muted-foreground -mt-4">Round Score:</p>
                       <div className="flex items-center justify-center gap-4">
-                          <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="secondary"><Minus/></Button>
+                          <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="outline"><Minus/></Button>
                           <span className="text-4xl font-bold w-24 text-center">{player.currentRoundScore}</span>
-                          <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="secondary"><Plus/></Button>
+                          <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="outline"><Plus/></Button>
                       </div>
                       <Separator/>
                        <div className="flex justify-center gap-2 flex-wrap">
@@ -628,7 +628,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
         
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {players.map((player, playerIndex) => (
-          <Card key={player.id} className={cn(player.color)} >
+          <Card key={player.id}>
              <CardHeader>
                 <CardTitle className="flex items-center gap-3">
                   <Avatar className={cn('h-10 w-10 text-white', player.color)}>
@@ -638,14 +638,14 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
                   </Avatar>
                   {player.name}
                 </CardTitle>
-                <CardDescription className="text-white font-bold">Total Score: {playerTotals[playerIndex]}</CardDescription>
+                <CardDescription>Total Score: {playerTotals[playerIndex]}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-               <p className="text-sm text-white/80 -mt-4">Round Score:</p>
+               <p className="text-sm text-muted-foreground -mt-4">Round Score:</p>
                 <div className="flex items-center justify-center gap-4">
-                    <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="secondary"><Minus/></Button>
+                    <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="outline"><Minus/></Button>
                     <span className="text-4xl font-bold w-24 text-center">{player.scores[currentRound-1]}</span>
-                    <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="secondary"><Plus/></Button>
+                    <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="outline"><Plus/></Button>
                 </div>
                 <Separator/>
                  <div className="flex justify-center gap-2 flex-wrap">
