@@ -33,9 +33,7 @@ export function PlayingCard({
     <div
       className={cn(
         'flex h-36 w-24 flex-col justify-between rounded-lg border-2 bg-card p-2 text-center font-bold shadow-md',
-        card.color === 'red' ? 'text-red-500' : 'text-black',
-        'dark:text-white',
-        card.color === 'red' && 'dark:text-red-400',
+        card.color === 'red' ? 'text-red-500' : 'text-foreground',
         className
       )}
     >
