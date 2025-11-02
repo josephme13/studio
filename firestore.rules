@@ -72,13 +72,9 @@ service cloud.firestore {
     }
 
     match /sessions/{sessionId} {
-      // Any authenticated user can create, update, or delete a session.
+      // Any authenticated user can create, update, read, or delete a session.
       // These are treated as ephemeral, short-lived documents.
-      // Direct reads are disallowed; data should be handled client-side.
-      allow read: if false;
-      allow write: if request.auth != null;
+      allow read, write: if request.auth != null;
     }
   }
 }
-
-    
