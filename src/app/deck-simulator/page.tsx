@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Home, Layers, Shuffle, RotateCcw, Users, Plus, Trash2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -323,3 +323,5 @@ export default function DeckSimulatorPage() {
     </main>
   );
 }
+
+    
