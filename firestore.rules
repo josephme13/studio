@@ -1,0 +1,144 @@
+/**
+ * @fileoverview Firestore Security Rules for ScoreMaster application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for all data. Each user can only
+ * access their own data, which is organized under their respective `/users/{userId}` path.
+ *
+ * Data Structure:
+ * All data is nested under `/users/{userId}`, creating a clear hierarchy of ownership.
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/games/{gameId}: Stores game session data for each user.
+ * - /users/{userId}/games/{gameId}/players/{playerId}: Stores player data for each game.
+ * - /users/{userId}/games/{gameId}/rounds/{roundId}: Stores round data for each game.
+ * - /users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}: Stores score data for each round.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed to prevent unauthorized access to user data.
+ * - Path-based ownership is strictly enforced, meaning the `userId` in the path must
+ *   match the authenticated user's UID.
+ * - Denormalization: The structure inherently denormalizes ownership by nesting all data
+ *   under the user's path, avoiding the need for `get()` calls to determine ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Protects the /users collection and enforces ownership for user profiles.
+     * @path /users/{userId}
+     * @allow (create) - Authenticated user can create their own profile.
+     * @allow (get, update, delete) - Authenticated user can access and modify their own profile.
+     * @deny (list) - Listing users is not allowed.
+     * @deny (create, update, delete) - Non-owners cannot create, update or delete other users' profiles.
+     * @principle Enforces document ownership and prevents unauthorized access to user data.
+     */
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects the /games collection under each user and enforces ownership for game sessions.
+     * @path /users/{userId}/games/{gameId}
+     * @allow (create, get, update, delete, list) - Owner can manage their own games.
+     * @deny (create, get, update, delete, list) - Non-owners cannot access or modify games.
+     * @principle Enforces path-based ownership to secure game data.
+     */
+    match /users/{userId}/games/{gameId} {
+        function isOwner(userId) {
+            return request.auth != null && request.auth.uid == userId;
+        }
+
+        function isExistingOwner(userId) {
+            return isOwner(userId) && resource != null;
+        }
+
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects the /players collection under each game and enforces ownership for player data.
+     * @path /users/{userId}/games/{gameId}/players/{playerId}
+     * @allow (create, get, update, delete, list) - Owner can manage players within their games.
+     * @deny (create, get, update, delete, list) - Non-owners cannot access or modify player data.
+     * @principle Extends path-based ownership to secure player data.
+     */
+    match /users/{userId}/games/{gameId}/players/{playerId} {
+        function isOwner(userId) {
+            return request.auth != null && request.auth.uid == userId;
+        }
+
+        function isExistingOwner(userId) {
+            return isOwner(userId) && resource != null;
+        }
+
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects the /rounds collection under each game and enforces ownership for round data.
+     * @path /users/{userId}/games/{gameId}/rounds/{roundId}
+     * @allow (create, get, update, delete, list) - Owner can manage rounds within their games.
+     * @deny (create, get, update, delete, list) - Non-owners cannot access or modify round data.
+     * @principle Extends path-based ownership to secure round data.
+     */
+    match /users/{userId}/games/{gameId}/rounds/{roundId} {
+        function isOwner(userId) {
+            return request.auth != null && request.auth.uid == userId;
+        }
+
+        function isExistingOwner(userId) {
+            return isOwner(userId) && resource != null;
+        }
+
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects the /scores collection under each round and enforces ownership for score data.
+     * @path /users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}
+     * @allow (create, get, update, delete, list) - Owner can manage scores within their games.
+     * @deny (create, get, update, delete, list) - Non-owners cannot access or modify score data.
+     * @principle Extends path-based ownership to secure score data.
+     */
+    match /users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId} {
+        function isOwner(userId) {
+            return request.auth != null && request.auth.uid == userId;
+        }
+
+        function isExistingOwner(userId) {
+            return isOwner(userId) && resource != null;
+        }
+
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the ScoreMaster application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "username": {
+          "type": "string",
+          "description": "The username of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "createdAt"
+      ]
+    },
+    "Game": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Game",
+      "type": "object",
+      "description": "Represents a single game session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the game entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the game."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp indicating when the game was created.",
+          "format": "date-time"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Game)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "createdAt",
+        "userId"
+      ]
+    },
+    "Player": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Player",
+      "type": "object",
+      "description": "Represents a player participating in a game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the player entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the player."
+        },
+        "gameId": {
+          "type": "string",
+          "description": "Reference to Game. (Relationship: Game 1:N Player)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "gameId"
+      ]
+    },
+    "Round": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Round",
+      "type": "object",
+      "description": "Represents a round within a game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the round entity."
+        },
+        "roundNumber": {
+          "type": "number",
+          "description": "The number of the round (e.g., 1, 2, 3)."
+        },
+        "gameId": {
+          "type": "string",
+          "description": "Reference to Game. (Relationship: Game 1:N Round)"
+        }
+      },
+      "required": [
+        "id",
+        "roundNumber",
+        "gameId"
+      ]
+    },
+    "Score": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Score",
+      "type": "object",
+      "description": "Represents a player's score in a specific round.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the score entity."
+        },
+        "value": {
+          "type": "number",
+          "description": "The score value for the player in the round."
+        },
+        "playerId": {
+          "type": "string",
+          "description": "Reference to Player. (Relationship: Player 1:N Score)"
+        },
+        "roundId": {
+          "type": "string",
+          "description": "Reference to Round. (Relationship: Round 1:N Score)"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "playerId",
+        "roundId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Access is restricted to the authenticated user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/games/{gameId}",
+        "definition": {
+          "entityName": "Game",
+          "schema": {
+            "$ref": "#/backend/entities/Game"
+          },
+          "description": "Stores game sessions created by each user.  Path-based ownership ensures only the authenticated user can access their own games.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "gameId",
+              "description": "The unique identifier of the game."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/games/{gameId}/players/{playerId}",
+        "definition": {
+          "entityName": "Player",
+          "schema": {
+            "$ref": "#/backend/entities/Player"
+          },
+          "description": "Stores player data for each game. Path-based ownership ensures only the owner of the game can create and manage the players.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "gameId",
+              "description": "The unique identifier of the game."
+            },
+            {
+              "name": "playerId",
+              "description": "The unique identifier of the player."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/games/{gameId}/rounds/{roundId}",
+        "definition": {
+          "entityName": "Round",
+          "schema": {
+            "$ref": "#/backend/entities/Round"
+          },
+          "description": "Stores round data for each game. Path-based ownership ensures only the owner of the game can create and manage rounds.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "gameId",
+              "description": "The unique identifier of the game."
+            },
+            {
+              "name": "roundId",
+              "description": "The unique identifier of the round."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}",
+        "definition": {
+          "entityName": "Score",
+          "schema": {
+            "$ref": "#/backend/entities/Score"
+          },
+          "description": "Stores score data for each round. Enforces the established path-based ownership, ensuring only the owner of the game can create and manage scores.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "gameId",
+              "description": "The unique identifier of the game."
+            },
+            {
+              "name": "roundId",
+              "description": "The unique identifier of the round."
+            },
+            {
+              "name": "scoreId",
+              "description": "The unique identifier of the score."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore structure prioritizes security and scalability for the ScoreMaster application, focusing on user authentication and score tracking. It leverages path-based ownership for user-specific data and avoids hierarchical authorization dependencies.\n\n*   **Users Collection:** The `/users/{userId}` collection stores user profiles. Access is restricted to the authenticated user.\n*   **Games Collection:** The `/users/{userId}/games/{gameId}` collection stores game sessions created by each user. This establishes path-based ownership, ensuring only the authenticated user can access their own games. The `userId` field in the `Game` entity is redundant but is included for clarity.\n*   **Players Collection:** The `/users/{userId}/games/{gameId}/players/{playerId}` collection stores player data for each game. This structure maintains the path-based ownership from the `Game` entity, ensuring only the owner of the game can create and manage the players.\n*   **Rounds Collection:** The `/users/{userId}/games/{gameId}/rounds/{roundId}` collection stores round data for each game. This structure extends path-based ownership, ensuring only the owner of the game can create and manage rounds.\n*   **Scores Collection:** The `/users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}` collection stores score data for each round. This structure enforces the established path-based ownership, ensuring only the owner of the game can create and manage scores.\n\n**Authorization Independence:**\n\nThis structure achieves authorization independence by using path-based ownership. Rules can verify `request.auth.uid == userId` to ensure only the authenticated user can access data within their `/users/{userId}` path. This eliminates the need for `get()` calls to parent documents to determine authorization, simplifying security rules and enabling atomic operations.\n\n**QAPs Support:**\n\n*   **Secure List Operations:** The path-based ownership ensures secure list operations. Rules can restrict `list` operations to only the authenticated user's path (`/users/{userId}/...`), preventing unauthorized access to other users' data.\n\n**Invariants:**\n\n*   Ownership is enforced by the path structure. Timestamps can be validated in rules during creation. Data consistency is maintained by Firestore's ACID properties."
+  }
+}
