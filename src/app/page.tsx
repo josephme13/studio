@@ -1,6 +1,5 @@
-
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered } from 'lucide-react';
+import { Dices, Trophy, ListOrdered, Timer, Shuffle } from 'lucide-react';
 
 export default function Home() {
   return (
@@ -14,7 +13,7 @@ export default function Home() {
         </p>
       </header>
 
-      <div className="grid w-full max-w-4xl grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="grid w-full max-w-5xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <GameCard
           href="/play/by-round"
           icon={<ListOrdered className="h-10 w-10" />}
@@ -25,13 +24,25 @@ export default function Home() {
           href="/play/by-total"
           icon={<Trophy className="h-10 w-10" />}
           title="Points-Based Scorecard"
-          description="Race to a target score. Ideal for games like Rummy or any game where the first to a point total wins."
+          description="Race to a target score. Ideal for games where the first to a point total wins."
         />
         <GameCard
           href="/dice-roller"
           icon={<Dices className="h-10 w-10" />}
           title="Dice Roller"
           description="A dedicated page for all your dice rolling needs. Supports various dice types."
+        />
+        <GameCard
+          href="#"
+          icon={<Timer className="h-10 w-10" />}
+          title="Timer & Turn Tracker"
+          description="Countdown timers, stopwatches, and turn management for any game."
+        />
+        <GameCard
+          href="#"
+          icon={<Shuffle className="h-10 w-10" />}
+          title="Randomizers"
+          description="Coin flips, spinners, and random number generators for house rules and tie-breakers."
         />
       </div>
     </main>
