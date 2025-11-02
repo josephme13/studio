@@ -38,6 +38,7 @@ import {
   Rocket,
   Star,
   Zap,
+  ArrowRight,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -70,6 +71,7 @@ type Player = {
   id: number;
   name: string;
   score: number;
+  currentRoundScore: number;
   avatar: string;
   color: string;
 };
@@ -89,6 +91,7 @@ export default function ByTotalPage() {
   const [winner, setWinner] = useState<Player | null>(null);
   const [isGameOver, setIsGameOver] = useState(false);
   const { toast } = useToast();
+  const [currentRound, setCurrentRound] = useState(1);
   
   const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
   const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
@@ -114,6 +117,7 @@ export default function ByTotalPage() {
         id: Date.now(),
         name: newPlayerName.trim(),
         score: 0,
+        currentRoundScore: 0,
         avatar: selectedAvatar,
         color: selectedColor,
       };
@@ -143,7 +147,8 @@ export default function ByTotalPage() {
       });
       return;
     }
-    setPlayers(players.map(p => ({...p, score: 0})));
+    setPlayers(players.map(p => ({...p, score: 0, currentRoundScore: 0})));
+    setCurrentRound(1);
     setIsGameStarted(true);
     setIsGameOver(false);
     setWinner(null);
@@ -151,16 +156,29 @@ export default function ByTotalPage() {
   
   const handleScoreChange = (playerIndex: number, amount: number) => {
     const newPlayers = [...players];
-    const newScore = newPlayers[playerIndex].score + amount;
-    newPlayers[playerIndex].score = newScore;
+    const newRoundScore = newPlayers[playerIndex].currentRoundScore + amount;
+    newPlayers[playerIndex].currentRoundScore = newRoundScore;
     setPlayers(newPlayers);
+  };
+
+  const handleNextRound = () => {
+    const newPlayers = players.map(p => ({
+        ...p,
+        score: p.score + p.currentRoundScore,
+        currentRoundScore: 0
+    }));
+    setPlayers(newPlayers);
+    setCurrentRound(currentRound + 1);
     checkWinner(newPlayers);
   };
 
   const checkWinner = (currentPlayers: Player[]) => {
     const potentialWinner = currentPlayers.find(p => p.score >= targetScore);
     if (potentialWinner) {
-      handleFinishGame(potentialWinner, currentPlayers);
+      // If there's a tie, find the player with the highest score
+      const maxScore = Math.max(...currentPlayers.map(p => p.score));
+      const actualWinner = currentPlayers.find(p => p.score === maxScore);
+      handleFinishGame(actualWinner || potentialWinner, currentPlayers);
     }
   }
   
@@ -370,10 +388,15 @@ export default function ByTotalPage() {
       <div className="space-y-6">
         <header className="flex justify-between items-center">
             <div>
-              <h1 className="font-headline text-4xl font-bold text-primary">Game On!</h1>
-              <p className="text-muted-foreground">First to {targetScore} points wins.</p>
+              <h1 className="font-headline text-4xl font-bold text-primary">Round {currentRound}</h1>
+              <p className="text-muted-foreground">First to {targetScore} points wins. Enter scores for this round.</p>
             </div>
-            <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+            <div className="flex items-center gap-2">
+                <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+                <Button onClick={handleNextRound}>
+                    Next Round <ArrowRight className="ml-2" />
+                </Button>
+            </div>
           </header>
           
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -388,19 +411,21 @@ export default function ByTotalPage() {
                     </Avatar>
                     {player.name}
                   </CardTitle>
-                  <CardDescription className="text-white">Current Score</CardDescription>
+                  <CardDescription className="text-white font-bold">Total Score: {player.score}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
+                <p className="text-sm text-white/80 -mt-4">Round Score:</p>
                   <div className="flex items-center justify-center gap-4">
-                      <Button onClick={() => handleScoreChange(playerIndex, -1)} size="lg" variant="destructive"><Minus/></Button>
-                      <span className="text-4xl font-bold w-24 text-center">{player.score}</span>
-                      <Button onClick={() => handleScoreChange(playerIndex, 1)} size="lg"><Plus/></Button>
+                      <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="secondary"><Minus/></Button>
+                      <span className="text-4xl font-bold w-24 text-center">{player.currentRoundScore}</span>
+                      <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="secondary"><Plus/></Button>
                   </div>
                   <Separator/>
                    <div className="flex justify-center gap-2">
                         <Input 
                             type="number"
-                            className="w-24 text-center"
+                            placeholder="Add points"
+                            className="w-32 text-center"
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                     const value = parseInt((e.target as HTMLInputElement).value, 10);
@@ -420,3 +445,5 @@ export default function ByTotalPage() {
     </main>
   );
 }
+
+    
