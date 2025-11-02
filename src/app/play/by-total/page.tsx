@@ -451,7 +451,7 @@ export default function ByTotalPage() {
                         <Button onClick={() => handleScoreChange(playerIndex, 5)} variant="secondary" size="sm">+5</Button>
                         <Button onClick={() => handleScoreChange(playerIndex, 10)} variant="secondary" size="sm">+10</Button>
                         <Button onClick={() => handleScoreChange(playerIndex, 25)} variant="secondary" size="sm">+25</Button>
-                        <Button onClick={() => handleScoreChange(playerIndex, 50)} variant="secondary" size="sm">+50</Button>
+                        <Button onClick={() => handleScoreChange(playerIndex, 50)} variant="secondary" size="sm">+50</button>
                    </div>
                    <div className="flex justify-center gap-2">
                         <Input 

@@ -1,7 +1,7 @@
 'use client';
 
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut } from 'lucide-react';
+import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History } from 'lucide-react';
 import { useUser, useFirebase } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -73,6 +73,8 @@ function UserProfileButton() {
 
 
 export default function Home() {
+  const { user } = useUser();
+
   return (
     <main className="container mx-auto flex min-h-screen flex-col items-center p-4 md:p-8">
       <header className="w-full flex justify-between items-center mb-12 text-center relative">
@@ -103,6 +105,14 @@ export default function Home() {
           title="Points-Based Scorecard"
           description="Race to a target score. Ideal for games where the first to a point total wins."
         />
+        {user && (
+          <GameCard
+            href="/history"
+            icon={<History className="h-10 w-10" />}
+            title="Game History"
+            description="Review your past games and see who came out on top."
+          />
+        )}
         <GameCard
           href="/dice-roller"
           icon={<Dices className="h-10 w-10" />}
@@ -115,11 +125,11 @@ export default function Home() {
           title="Timer & Turn Tracker"
           description="Countdown timers, stopwatches, and turn management for any game."
         />
-        <GameCard
+         <GameCard
           href="/randomizers"
           icon={<Shuffle className="h-10 w-10" />}
           title="Randomizers"
-          description="Coin flips, spinners, and random number generators for house rules and tie-breakers."
+          description="Coin flips, spinners, and random number generators for tie-breakers."
         />
          <GameCard
           href="/deck-simulator"

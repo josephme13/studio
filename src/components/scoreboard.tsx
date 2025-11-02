@@ -49,12 +49,14 @@ import {
   Rocket,
   Star,
   Zap,
-  Dices,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
+
 
 const avatars = [
   { name: 'User', icon: <User /> },
@@ -102,24 +104,27 @@ export function Scoreboard() {
   const [isGameOver, setIsGameOver] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
   
   const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
   const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
 
   useEffect(() => {
+    if (!user) return; // Don't run if user isn't logged in.
     try {
-      const storedOverallHighScore = localStorage.getItem('overallHighScore');
+      const storedOverallHighScore = localStorage.getItem(`overallHighScore_${user.uid}`);
       if (storedOverallHighScore) {
         setOverallHighScore(JSON.parse(storedOverallHighScore));
       }
-      const storedPlayerHighScores = localStorage.getItem('playerHighScores');
+      const storedPlayerHighScores = localStorage.getItem(`playerHighScores_${user.uid}`);
       if (storedPlayerHighScores) {
         setPlayerHighScores(JSON.parse(storedPlayerHighScores));
       }
     } catch (error) {
       console.error("Failed to read from localStorage", error);
     }
-  }, []);
+  }, [user]);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() !== '') {
@@ -189,6 +194,23 @@ export function Scoreboard() {
   }
 
   const handleFinishGame = () => {
+    if (user && firestore) {
+      const gameData = {
+        userId: user.uid,
+        createdAt: serverTimestamp(),
+        numRounds,
+        players,
+        playerTotals: players.map(player => player.scores.reduce((sum, score) => sum + score, 0))
+      };
+      const gamesCollectionRef = collection(firestore, `users/${user.uid}/games`);
+      addDocumentNonBlocking(gamesCollectionRef, gameData);
+      toast({
+        title: 'Game Saved!',
+        description: 'Your game has been saved to your history.'
+      });
+    }
+
+
     const newPlayerHighScores = {...playerHighScores};
     let newOverallHighScore = overallHighScore ? {...overallHighScore} : null;
 
@@ -206,13 +228,15 @@ export function Scoreboard() {
       }
     });
 
-    try {
-      localStorage.setItem('playerHighScores', JSON.stringify(newPlayerHighScores));
-      if (newOverallHighScore) {
-        localStorage.setItem('overallHighScore', JSON.stringify(newOverallHighScore));
+    if (user) {
+      try {
+        localStorage.setItem(`playerHighScores_${user.uid}`, JSON.stringify(newPlayerHighScores));
+        if (newOverallHighScore) {
+          localStorage.setItem(`overallHighScore_${user.uid}`, JSON.stringify(newOverallHighScore));
+        }
+      } catch (error) {
+        console.error("Failed to write to localStorage", error);
       }
-    } catch (error) {
-      console.error("Failed to write to localStorage", error);
     }
     
     setPlayerHighScores(newPlayerHighScores);
@@ -310,7 +334,7 @@ export function Scoreboard() {
             <p className="text-muted-foreground mt-2">Set up your game and start tracking scores.</p>
         </header>
 
-        {overallHighScore && (
+        {overallHighScore && user && (
           <Card className="bg-accent/20 border-accent">
             <CardHeader className="text-center">
               <CardTitle className="flex items-center justify-center gap-2 font-headline text-primary"><Zap /> Overall High Score</CardTitle>
@@ -319,10 +343,26 @@ export function Scoreboard() {
           </Card>
         )}
 
+        {!user && (
+          <Card className="bg-secondary">
+             <CardHeader className="text-center">
+                <CardTitle>Sign In to Save Your Games</CardTitle>
+                <CardDescription>
+                  Create a free account to keep track of your game history and see your personal bests.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex justify-center">
+                <Button asChild>
+                  <a href="/login">Sign In / Sign Up</a>
+                </Button>
+              </CardContent>
+          </Card>
+        )}
+
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Users />Player Setup</CardTitle>
-                <CardDescription>Add players and set the number of rounds for the game. Personal bests are shown for returning players.</CardDescription>
+                <CardDescription>Add players and set the number of rounds for the game. {user && "Personal bests are shown for returning players."}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex w-full items-center space-x-2">
@@ -385,7 +425,7 @@ export function Scoreboard() {
                                     </AvatarFallback>
                                 </Avatar>
                                 <span className="font-medium">{player.name}</span>
-                                {playerHighScores[player.name] !== undefined && (
+                                {user && playerHighScores[player.name] !== undefined && (
                                   <span className="text-xs text-muted-foreground">(Best: {playerHighScores[player.name]})</span>
                                 )}
                             </div>
@@ -439,27 +479,38 @@ export function Scoreboard() {
                   </Avatar>
                   {player.name}
                 </CardTitle>
-                <CardDescription className="text-white">Total Score: {playerTotals[playerIndex]}</CardDescription>
+                <CardDescription className="text-white font-bold">Total Score: {playerTotals[playerIndex]}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+               <p className="text-sm text-white/80 -mt-4">Round Score:</p>
                 <div className="flex items-center justify-center gap-4">
-                    <Button onClick={() => handleScoreChange(playerIndex, -1)} size="lg" variant="destructive"><Minus/></Button>
+                    <Button onClick={() => handleScoreChange(playerIndex, -1)} size="icon" variant="secondary"><Minus/></Button>
                     <span className="text-4xl font-bold w-24 text-center">{player.scores[currentRound-1]}</span>
-                    <Button onClick={() => handleScoreChange(playerIndex, 1)} size="lg"><Plus/></Button>
+                    <Button onClick={() => handleScoreChange(playerIndex, 1)} size="icon" variant="secondary"><Plus/></Button>
                 </div>
                 <Separator/>
-                <div className="flex justify-center gap-2">
-                    <div className="flex gap-1">
-                        <Button onClick={() => handleScoreChange(playerIndex, -3)} variant="outline" size="sm">-3</Button>
-                        <Button onClick={() => handleScoreChange(playerIndex, -2)} variant="outline" size="sm">-2</Button>
-                        <Button onClick={() => handleScoreChange(playerIndex, -1)} variant="outline" size="sm">-1</Button>
-                    </div>
-                    <div className="flex gap-1">
-                        <Button onClick={() => handleScoreChange(playerIndex, 1)} variant="outline" size="sm">+1</Button>
-                        <Button onClick={() => handleScoreChange(playerIndex, 2)} variant="outline" size="sm">+2</Button>
-                        <Button onClick={() => handleScoreChange(playerIndex, 3)} variant="outline" size="sm">+3</Button>
-                    </div>
-                </div>
+                 <div className="flex justify-center gap-2 flex-wrap">
+                      <Button onClick={() => handleScoreChange(playerIndex, 5)} variant="secondary" size="sm">+5</Button>
+                      <Button onClick={() => handleScoreChange(playerIndex, 10)} variant="secondary" size="sm">+10</Button>
+                      <Button onClick={() => handleScoreChange(playerIndex, 25)} variant="secondary" size="sm">+25</Button>
+                      <Button onClick={() => handleScoreChange(playerIndex, 50)} variant="secondary" size="sm">+50</Button>
+                 </div>
+                 <div className="flex justify-center gap-2">
+                      <Input 
+                          type="number"
+                          placeholder="Add points"
+                          className="w-32 text-center"
+                          onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                  const value = parseInt((e.target as HTMLInputElement).value, 10);
+                                  if (!isNaN(value)) {
+                                      handleScoreChange(playerIndex, value);
+                                      (e.target as HTMLInputElement).value = '';
+                                  }
+                              }
+                          }}
+                      />
+                 </div>
             </CardContent>
           </Card>
         ))}
