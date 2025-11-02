@@ -4,8 +4,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dices } from 'lucide-react';
+import { Dices, Home } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 export default function DiceRollerPage() {
   const [diceResult, setDiceResult] = useState<number | null>(null);
@@ -25,6 +26,14 @@ export default function DiceRollerPage() {
 
   return (
     <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
+      <div className="absolute top-4 left-4">
+        <Link href="/" passHref>
+          <Button variant="outline">
+            <Home className="mr-2 h-4 w-4" />
+            Home
+          </Button>
+        </Link>
+      </div>
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="font-headline flex items-center justify-center gap-2 text-3xl">

@@ -39,11 +39,13 @@ import {
   Star,
   Zap,
   ArrowRight,
+  Home,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import Link from 'next/link';
 
 const avatars = [
   { name: 'User', icon: <User /> },
@@ -223,7 +225,16 @@ export default function ByTotalPage() {
 
   if (isGameOver) {
     return (
-        <div className="space-y-8 max-w-4xl mx-auto text-center">
+      <main className="container mx-auto p-4 md:p-8 bg-background font-sans">
+        <div className="absolute top-4 left-4">
+          <Link href="/" passHref>
+            <Button variant="outline">
+              <Home className="mr-2 h-4 w-4" />
+              Home
+            </Button>
+          </Link>
+        </div>
+        <div className="space-y-8 max-w-4xl mx-auto text-center pt-16">
             <header className="space-y-4">
                 <Trophy className="mx-auto h-24 w-24 text-yellow-400" />
                 <h1 className="font-headline text-5xl font-bold text-primary">Game Over!</h1>
@@ -276,13 +287,22 @@ export default function ByTotalPage() {
                 <RotateCcw /> New Game
             </Button>
         </div>
+      </main>
     );
   }
   
   if (!isGameStarted) {
     return (
       <main className="container mx-auto p-4 md:p-8 bg-background font-sans">
-        <div className="space-y-8 max-w-2xl mx-auto">
+         <div className="absolute top-4 left-4">
+          <Link href="/" passHref>
+            <Button variant="outline">
+              <Home className="mr-2 h-4 w-4" />
+              Home
+            </Button>
+          </Link>
+        </div>
+        <div className="space-y-8 max-w-2xl mx-auto pt-16">
             <header className="text-center">
                 <h1 className="font-headline text-5xl font-bold text-primary">Points-Based Scorecard</h1>
                 <p className="text-muted-foreground mt-2">Set up your game and race to the target score.</p>
@@ -392,6 +412,12 @@ export default function ByTotalPage() {
               <p className="text-muted-foreground">First to {targetScore} points wins. Enter scores for this round.</p>
             </div>
             <div className="flex items-center gap-2">
+                <Link href="/" passHref>
+                  <Button variant="outline">
+                    <Home className="mr-2 h-4 w-4" />
+                    Home
+                  </Button>
+                </Link>
                 <Button onClick={handleEndGame} variant="destructive">End Game</Button>
                 <Button onClick={handleNextRound}>
                     Next Round <ArrowRight className="ml-2" />
@@ -451,5 +477,3 @@ export default function ByTotalPage() {
     </main>
   );
 }
-
-    
