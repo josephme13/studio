@@ -136,12 +136,6 @@ export default function Home() {
           title="Card Deck Simulator"
           description="Draw from a standard 52-card deck, with shuffling and presets."
         />
-        <GameCard
-          href="/history"
-          icon={<History className="h-10 w-10" />}
-          title="Game History"
-          description="Review your past battles and victories."
-        />
       </div>
     </main>
   );
