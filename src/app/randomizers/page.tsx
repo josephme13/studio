@@ -134,7 +134,7 @@ function WheelSpinner() {
       
       setWinner(options[winnerIndex]);
       setIsSpinning(false);
-    }, 4000); // Corresponds to the animation duration
+    }, 6000); // Corresponds to the animation duration
   };
 
   const segmentPath = (index: number, total: number) => {
@@ -208,7 +208,7 @@ function WheelSpinner() {
             <CardContent className="flex flex-col items-center gap-6">
                 <div className="relative w-[300px] h-[300px] flex items-center justify-center">
                     <div 
-                        className="absolute w-full h-full transition-transform duration-[4000ms] ease-out"
+                        className="absolute w-full h-full transition-transform duration-[6000ms] ease-out"
                         style={{ transform: `rotate(${rotation}deg)` }}
                     >
                       <svg ref={wheelRef} viewBox="0 0 300 300" className="w-full h-full">
