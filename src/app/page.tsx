@@ -1,3 +1,4 @@
+
 'use client';
 
 import { GameCard } from '@/components/game-card';
@@ -108,9 +109,15 @@ export default function Home() {
         />
         <GameCard
           href="/play/by-total"
-          icon={<Target className="h-10 w-10" />}
+          icon={<Trophy className="h-10 w-10" />}
           title="Points-Based Scorecard"
           description="Race to a target score to determine the winner."
+        />
+        <GameCard
+          href="/play/phase-10"
+          icon={<Target className="h-10 w-10" />}
+          title="Phase 10 Scorecard"
+          description="Track phases and scores for Phase 10."
         />
         <GameCard
           href="/dice-roller"
