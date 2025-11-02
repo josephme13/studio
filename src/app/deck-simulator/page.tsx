@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -93,13 +93,18 @@ export default function DeckSimulatorPage() {
 
   const initialDeck = useMemo(() => createDeck(), []);
 
+  const resetAndShuffleDeck = () => {
+    setDeck(shuffleDeck(initialDeck));
+    setDrawnCard(null);
+    setDiscardPile([]);
+    setPlayers(players.map(p => ({ ...p, hand: [] })));
+  };
+
   useEffect(() => {
     if (isGameStarted) {
-      setDeck(shuffleDeck(initialDeck));
-      setDrawnCard(null);
-      setDiscardPile([]);
-      setPlayers(players.map(p => ({ ...p, hand: [] })));
+      resetAndShuffleDeck();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGameStarted, initialDeck]);
 
   const handleAddPlayer = () => {
