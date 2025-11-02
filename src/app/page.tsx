@@ -1,4 +1,3 @@
-
 'use client';
 
 import { GameCard } from '@/components/game-card';
@@ -15,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAuth, signOut } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 
 
 function UserProfileButton() {
@@ -56,10 +55,10 @@ function UserProfileButton() {
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{user.displayName}</p>
-            <p className="text-xs leading-none text-muted-foreground">
+            <p className="text-sm font-medium leading-none">{user.displayName ?? user.email}</p>
+            {user.displayName && <p className="text-xs leading-none text-muted-foreground">
               {user.email}
-            </p>
+            </p>}
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
