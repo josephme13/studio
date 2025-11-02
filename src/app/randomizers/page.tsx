@@ -14,6 +14,21 @@ function CoinFlip() {
   const [result, setResult] = useState<'Heads' | 'Tails' | null>(null);
   const [isFlipping, setIsFlipping] = useState(false);
 
+  useEffect(() => {
+    // Add CSS for the 3D flip effect
+    const style = document.createElement('style');
+    style.innerHTML = `
+      .backface-hidden {
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+      }
+    `;
+    document.head.appendChild(style);
+    return () => {
+      document.head.removeChild(style);
+    }
+  }, []);
+
   const handleFlip = () => {
     if (isFlipping) return;
 
@@ -265,13 +280,3 @@ export default function RandomizersPage() {
     </main>
   );
 }
-
-// Add CSS for the 3D flip effect
-const style = document.createElement('style');
-style.innerHTML = `
-  .backface-hidden {
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-  }
-`;
-document.head.appendChild(style);
