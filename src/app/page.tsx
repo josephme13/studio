@@ -33,7 +33,7 @@ export default function Home() {
           description="A dedicated page for all your dice rolling needs. Supports various dice types."
         />
         <GameCard
-          href="#"
+          href="/timer"
           icon={<Timer className="h-10 w-10" />}
           title="Timer & Turn Tracker"
           description="Countdown timers, stopwatches, and turn management for any game."
