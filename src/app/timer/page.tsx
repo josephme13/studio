@@ -7,9 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Home, Play, Pause, RotateCcw, Timer as TimerIcon, Hourglass, Users, Flag } from 'lucide-react';
+import { Home, Play, Pause, RotateCcw, Timer as TimerIcon, Hourglass, Users, Flag, Trash2, Plus, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 
 const formatTime = (timeInMs: number) => {
     const minutes = Math.floor(timeInMs / 60000).toString().padStart(2, '0');
@@ -239,6 +240,121 @@ function Stopwatch() {
   );
 }
 
+function TurnTracker() {
+  const [players, setPlayers] = useState<string[]>([]);
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [isGameStarted, setIsGameStarted] = useState(false);
+  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
+  const [round, setRound] = useState(1);
+
+  const handleAddPlayer = () => {
+    if (newPlayerName.trim()) {
+      setPlayers([...players, newPlayerName.trim()]);
+      setNewPlayerName('');
+    }
+  };
+
+  const handleRemovePlayer = (index: number) => {
+    setPlayers(players.filter((_, i) => i !== index));
+  };
+
+  const handleStartGame = () => {
+    if (players.length > 0) {
+      setIsGameStarted(true);
+      setCurrentPlayerIndex(0);
+      setRound(1);
+    }
+  };
+
+  const handleNextPlayer = () => {
+    const nextIndex = (currentPlayerIndex + 1);
+    if (nextIndex >= players.length) {
+      setRound(round + 1);
+      setCurrentPlayerIndex(0);
+    } else {
+      setCurrentPlayerIndex(nextIndex);
+    }
+  };
+  
+  const handleEndGame = () => {
+    setIsGameStarted(false);
+    setPlayers([]);
+  }
+
+  if (!isGameStarted) {
+    return (
+      <Card className="w-full max-w-lg">
+        <CardHeader>
+          <CardTitle className="flex items-center justify-center text-2xl gap-2">
+            <Users /> Turn Tracker Setup
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center gap-4">
+          <div className="flex w-full items-center space-x-2">
+            <Input
+              type="text"
+              placeholder="Enter player name"
+              value={newPlayerName}
+              onChange={(e) => setNewPlayerName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleAddPlayer()}
+            />
+            <Button onClick={handleAddPlayer}>
+              <Plus className="mr-2 h-4 w-4" /> Add
+            </Button>
+          </div>
+          <ul className="w-full space-y-2">
+            {players.map((player, index) => (
+              <li key={index} className="flex items-center justify-between bg-secondary p-2 rounded-md">
+                <span className="font-medium">{player}</span>
+                <Button variant="ghost" size="icon" onClick={() => handleRemovePlayer(index)}>
+                  <Trash2 className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button onClick={handleStartGame} disabled={players.length === 0} className="w-full mt-4">
+            Start Tracking
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="w-full max-w-lg">
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between text-2xl">
+            <div className="flex items-center gap-2"><Users /> Turn Tracker</div>
+            <span className="text-lg font-medium text-muted-foreground">Round {round}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col items-center gap-6">
+        <ul className="w-full space-y-3">
+          {players.map((player, index) => (
+            <li
+              key={index}
+              className={cn(
+                "flex items-center gap-3 rounded-lg p-4 transition-all",
+                index === currentPlayerIndex ? 'bg-primary text-primary-foreground shadow-lg' : 'bg-secondary'
+              )}
+            >
+              <ArrowRight className={cn("transition-opacity", index === currentPlayerIndex ? 'opacity-100' : 'opacity-0')} />
+              <span className="text-lg font-bold">{player}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex w-full gap-2">
+            <Button onClick={handleEndGame} variant="outline" className="w-full">End Session</Button>
+            <Button onClick={handleNextPlayer} className="w-full">
+                Next Player <ArrowRight className="ml-2" />
+            </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+
 export default function TimerPage() {
   return (
     <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
@@ -255,7 +371,7 @@ export default function TimerPage() {
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="timer"><TimerIcon className="mr-2"/>Timer</TabsTrigger>
           <TabsTrigger value="stopwatch"><Hourglass className="mr-2"/>Stopwatch</TabsTrigger>
-          <TabsTrigger value="turn-tracker" disabled><Users className="mr-2"/>Turn Tracker</TabsTrigger>
+          <TabsTrigger value="turn-tracker"><Users className="mr-2"/>Turn Tracker</TabsTrigger>
         </TabsList>
         <TabsContent value="timer" className="mt-6">
           <CountdownTimer />
@@ -263,8 +379,8 @@ export default function TimerPage() {
         <TabsContent value="stopwatch" className="mt-6">
             <Stopwatch />
         </TabsContent>
-        <TabsContent value="turn-tracker">
-            {/* Turn tracker component will go here */}
+        <TabsContent value="turn-tracker" className="mt-6">
+            <TurnTracker />
         </TabsContent>
       </Tabs>
     </main>
