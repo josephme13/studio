@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -50,7 +51,7 @@ import {
   Zap,
   Dices,
 } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
@@ -104,21 +105,6 @@ export function Scoreboard() {
   
   const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
   const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
-
-  const [showDiceRoller, setShowDiceRoller] = useState(false);
-  const [diceResult, setDiceResult] = useState<number | null>(null);
-  const [rolling, setRolling] = useState(false);
-
-  const handleRollDice = (sides: number) => {
-    setRolling(true);
-    setDiceResult(null);
-    setTimeout(() => {
-        const result = Math.floor(Math.random() * sides) + 1;
-        setDiceResult(result);
-        setRolling(false);
-    }, 300);
-  };
-
 
   useEffect(() => {
     try {
@@ -320,7 +306,7 @@ export function Scoreboard() {
     return (
       <div className="space-y-8 max-w-2xl mx-auto">
         <header className="text-center">
-            <h1 className="font-headline text-5xl font-bold text-primary">ScoreMaster</h1>
+            <h1 className="font-headline text-5xl font-bold text-primary">Round-Based Scorecard</h1>
             <p className="text-muted-foreground mt-2">Set up your game and start tracking scores.</p>
         </header>
 
@@ -443,8 +429,7 @@ export function Scoreboard() {
         
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {players.map((player, playerIndex) => (
-          <Card key={player.id} style={{borderTop: `4px solid var(--player-color)`}} className={cn(player.color)} >
-             <style>{`:root { --player-color-class: ${player.color}; }`}</style>
+          <Card key={player.id} className={cn(player.color)} >
              <CardHeader>
                 <CardTitle className="flex items-center gap-3">
                   <Avatar className={cn('h-10 w-10 text-white', player.color)}>
@@ -483,9 +468,6 @@ export function Scoreboard() {
       <div className="flex justify-between items-center pt-4">
           <Button onClick={handleEndGame} variant="destructive">End Game</Button>
           <div className='flex gap-2'>
-            <Button onClick={() => setShowDiceRoller(true)} variant="secondary">
-                <Dices className="mr-2"/> Dice Roller
-            </Button>
             <Button onClick={() => setShowScoreboard(true)} variant="secondary">
                 <Trophy className="mr-2"/> View Full Scoreboard
             </Button>
@@ -535,39 +517,6 @@ export function Scoreboard() {
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Close</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={showDiceRoller} onOpenChange={setShowDiceRoller}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-headline flex items-center gap-2"><Dices /> Dice Roller</AlertDialogTitle>
-            <AlertDialogDescription>
-              Select a die to roll.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="flex items-center justify-center h-24">
-            {rolling ? (
-              <div className="animate-spin">
-                <Dices className="h-16 w-16 text-primary" />
-              </div>
-            ) : diceResult !== null ? (
-              <div className="text-6xl font-bold text-primary">{diceResult}</div>
-            ) : (
-              <div className="text-muted-foreground">Roll a die</div>
-            )}
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <Button onClick={() => handleRollDice(4)} variant="outline">d4</Button>
-            <Button onClick={() => handleRollDice(6)} variant="outline">d6</Button>
-            <Button onClick={() => handleRollDice(8)} variant="outline">d8</Button>
-            <Button onClick={() => handleRollDice(10)} variant="outline">d10</Button>
-            <Button onClick={() => handleRollDice(12)} variant="outline">d12</Button>
-            <Button onClick={() => handleRollDice(20)} variant="outline">d20</Button>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDiceResult(null)}>Close</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
