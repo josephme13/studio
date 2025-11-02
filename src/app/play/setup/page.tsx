@@ -10,13 +10,13 @@ import { ListOrdered, Dices, Timer, Home } from 'lucide-react';
 import Link from 'next/link';
 
 const modules = [
-  { id: 'scoreboard-round', label: 'Round-Based Scoreboard', icon: <ListOrdered /> },
+  { id: 'scoreboard', label: 'Scoreboard', icon: <ListOrdered /> },
   { id: 'dice-roller', label: 'Dice Roller', icon: <Dices /> },
   { id: 'timer', label: 'Turn Timer', icon: <Timer /> },
 ];
 
 export default function GameSetupPage() {
-  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+  const [selectedModules, setSelectedModules] = useState<string[]>(['scoreboard']);
   const router = useRouter();
 
   const handleCheckboxChange = (moduleId: string) => {
