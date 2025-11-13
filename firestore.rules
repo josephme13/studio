@@ -9,18 +9,16 @@
  * Data Structure:
  * All data is nested under `/users/{userId}`, creating a clear hierarchy of ownership.
  * - /users/{userId}: Stores user profile information.
- * - /users/{userId}/games/{gameId}: Stores game session data for each user.
+ * - /users/{userId}/games/{gameId}: Stores completed game history.
+ * - /users/{userId}/game-states/{gameStateId}: Stores saved, in-progress standard games.
  * - /users/{userId}/phase10-games/{gameId}: Stores saved Phase 10 game states.
  * - /users/{userId}/yahtzee-games/{gameId}: Stores saved Yahtzee game states.
- * - /users/{userId}/games/{gameId}/players/{playerId}: Stores player data for each game.
- * - /users/{userId}/games/{gameId}/rounds/{roundId}: Stores round data for each game.
- * - /users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}: Stores score data for each round.
  * - /decks/{deckId}: Stores standard and user-created custom decks.
  * - /sessions/{sessionId}: Stores ephemeral state for active card games.
  *
  * Key Security Decisions:
  * - User listing is disallowed to prevent unauthorized access to user data.
- * - Path-based ownership is strictly enforced for scorekeeping data.
+ * - Path-based ownership is strictly enforced for all user-specific data.
  * - Custom decks (`/decks/{deckId}`) can only be created or modified by the owner.
  * - Standard decks (where `resource.data.type != 'custom'`) are read-only for all users.
  * - Game sessions (`/sessions/{sessionId}`) are ephemeral and can be written by any authenticated user, but not read directly.
@@ -46,6 +44,10 @@ service cloud.firestore {
     }
 
     match /users/{userId}/games/{gameId} {
+        allow get, list, create, update, delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/game-states/{gameStateId} {
         allow get, list, create, update, delete: if isOwner(userId);
     }
     

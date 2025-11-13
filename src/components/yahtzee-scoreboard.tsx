@@ -151,6 +151,8 @@ export function YahtzeeScoreboard() {
       return;
     }
     setIsGameStarted(true);
+    setGameName(`Yahtzee - ${new Date().toLocaleDateString()}`);
+    setCurrentGameId(null);
   };
   
   const handleScoreUpdate = (playerId: number, category: ScoreCategory, score: number) => {
@@ -191,19 +193,20 @@ export function YahtzeeScoreboard() {
       toast({ title: "Please sign in to save games.", variant: "destructive" });
       return;
     }
-
+  
     const id = currentGameId || doc(collection(firestore, `users/${user.uid}/yahtzee-games`)).id;
     if (!currentGameId) {
         setCurrentGameId(id);
     }
     
     const gameData = {
+      id: id,
       name: gameName,
       players,
       updatedAt: serverTimestamp(),
       createdAt: currentGameId ? undefined : serverTimestamp(),
     };
-
+  
     try {
       await setDoc(doc(firestore, `users/${user.uid}/yahtzee-games`, id), gameData, { merge: true });
       toast({ title: "Game Saved!", description: "Your progress has been saved." });

@@ -20,6 +20,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+  } from '@/components/ui/dialog';
+import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -48,14 +55,16 @@ import {
   Rocket,
   Star,
   Zap,
+  Save,
+  FolderOpen
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
-import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp } from 'firebase/firestore';
-
+import { useUser, useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, serverTimestamp, query, orderBy, Timestamp, doc, setDoc } from 'firebase/firestore';
+import { Label } from '@/components/ui/label';
 
 const avatars = [
   { name: 'User', icon: <User /> },
@@ -89,6 +98,18 @@ type Player = {
   currentRoundScore: number; // for by-total
 };
 
+type SavedGameState = {
+    id: string;
+    name: string;
+    players: Player[];
+    gameType: 'by-round' | 'by-total';
+    numRounds?: number;
+    targetScore?: number;
+    currentRound: number;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+};
+
 type HighScore = {
   name: string;
   score: number;
@@ -118,6 +139,20 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
   // For "by-total" game
   const [targetScore, setTargetScore] = useState(500);
   const [winner, setWinner] = useState<Player | null>(null);
+  
+  const [currentGameId, setCurrentGameId] = useState<string | null>(null);
+  const [gameName, setGameName] = useState(`${gameType === 'by-round' ? 'Round Game' : 'Points Game'} - ${new Date().toLocaleDateString()}`);
+
+  const savedGamesQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+        collection(firestore, `users/${user.uid}/game-states`),
+        orderBy('updatedAt', 'desc')
+    );
+  }, [user, firestore]);
+
+  const { data: savedGames } = useCollection<SavedGameState>(savedGamesQuery);
+  const filteredSavedGames = savedGames?.filter(g => g.gameType === gameType);
 
 
   useEffect(() => {
@@ -193,6 +228,8 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     setIsGameStarted(true);
     setIsGameOver(false);
     setWinner(null);
+    setCurrentGameId(null);
+    setGameName(`${gameType === 'by-round' ? 'Round Game' : 'Points Game'} - ${new Date().toLocaleDateString()}`);
   };
   
   const handleScoreChange = (playerIndex: number, amount: number) => {
@@ -310,6 +347,55 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     setWinner(finalWinners[0]); // For single winner display logic
   }
 
+  const handleSaveGame = async () => {
+    if (!user || !firestore) {
+      toast({ title: "Please sign in to save games.", variant: "destructive" });
+      return;
+    }
+
+    const id = currentGameId || doc(collection(firestore, `users/${user.uid}/game-states`)).id;
+    if (!currentGameId) {
+        setCurrentGameId(id);
+    }
+    
+    const gameData: SavedGameState = {
+      id,
+      name: gameName,
+      players,
+      gameType,
+      currentRound,
+      numRounds: gameType === 'by-round' ? numRounds : undefined,
+      targetScore: gameType === 'by-total' ? targetScore : undefined,
+      updatedAt: serverTimestamp() as Timestamp,
+      createdAt: currentGameId ? undefined : serverTimestamp() as Timestamp, // Only set on first save
+    };
+
+    try {
+      await setDoc(doc(firestore, `users/${user.uid}/game-states`, id), gameData, { merge: true });
+      toast({ title: "Game Saved!", description: "Your progress has been saved." });
+    } catch (error) {
+      console.error("Error saving game: ", error);
+      toast({ title: "Error", description: "Could not save the game.", variant: "destructive" });
+    }
+  };
+
+  const handleLoadGame = (game: SavedGameState) => {
+    setPlayers(game.players);
+    setCurrentRound(game.currentRound);
+    setCurrentGameId(game.id);
+    setGameName(game.name);
+    if (game.gameType === 'by-round' && game.numRounds) {
+        setNumRounds(game.numRounds);
+    }
+    if (game.gameType === 'by-total' && game.targetScore) {
+        setTargetScore(game.targetScore);
+    }
+    setIsGameStarted(true);
+    setIsGameOver(false);
+    setWinner(null);
+    toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+  };
+
   const playerTotals = players.map(player => 
     gameType === 'by-round'
         ? player.scores.reduce((sum, score) => sum + score, 0)
@@ -408,6 +494,44 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
             <h1 className="font-headline text-5xl font-bold text-primary">{title}</h1>
             <p className="text-muted-foreground mt-2">{description}</p>
         </header>
+
+        {user && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Load Saved Game</CardTitle>
+              </CardHeader>
+              <CardContent>
+                 <Dialog>
+                    <DialogTrigger asChild>
+                        <Button className="w-full" variant="outline" disabled={!user}>
+                            <FolderOpen className="mr-2"/>
+                            {user ? "Choose a Game to Resume" : "Sign in to Load Games"}
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Your Saved Games</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-2">
+                            {filteredSavedGames && filteredSavedGames.length > 0 ? filteredSavedGames.map(game => (
+                               <div key={game.id} className="flex justify-between items-center bg-secondary p-2 rounded-md">
+                                    <div>
+                                        <p className="font-semibold">{game.name}</p>
+                                        <p className="text-sm text-muted-foreground">Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}</p>
+                                    </div>
+                                    <DialogTrigger asChild>
+                                      <Button onClick={() => handleLoadGame(game)}>Load</Button>
+                                    </DialogTrigger>
+                               </div>
+                            )) : (
+                                <p>No saved games found for this type.</p>
+                            )}
+                        </div>
+                    </DialogContent>
+                </Dialog>
+              </CardContent>
+            </Card>
+        )}
 
         {overallHighScore && user && (
           <Card className="bg-accent/20 border-accent">
@@ -537,13 +661,14 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
   if (gameType === 'by-total') {
     return (
         <div className="space-y-6">
-            <header className="flex justify-between items-center">
+            <header className="flex flex-col sm:flex-row justify-between items-start gap-4">
                 <div>
                   <h1 className="font-headline text-4xl font-bold text-primary">Round {currentRound}</h1>
                   <p className="text-muted-foreground">First to {targetScore} points wins. Enter scores for this round.</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-center gap-2 flex-wrap">
                     <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+                    <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
                     <Button onClick={handleNextRound}>
                         Next Round <ArrowRight className="ml-2" />
                     </Button>
@@ -605,12 +730,14 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
   // by-round game view
   return (
     <div className="space-y-6">
-       <header className="flex justify-between items-center">
+       <header className="flex flex-col sm:flex-row justify-between items-start gap-4">
           <div>
             <h1 className="font-headline text-4xl font-bold text-primary">Round {currentRound}</h1>
             <p className="text-muted-foreground">Update scores for the current round.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+            <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
             <Button onClick={handlePreviousRound} disabled={currentRound === 1} variant="outline">
               <ArrowLeft/> Previous
             </Button>
@@ -619,7 +746,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
                     <PartyPopper/> Finish Game
                 </Button>
             ) : (
-                <Button onClick={handleNextRound} variant="outline">
+                <Button onClick={handleNextRound}>
                     Next <ArrowRight/>
                 </Button>
             )}
