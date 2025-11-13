@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -14,9 +14,47 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, initiateEmailSignUp, initiateEmailSignIn } from '@/firebase';
-import { GoogleAuthProvider, signInWithPopup, signInAnonymously } from 'firebase/auth';
-import { ChromeIcon } from 'lucide-react';
+import { GoogleAuthProvider, signInWithPopup, signInAnonymously, signOut } from 'firebase/auth';
+import { ChromeIcon, LogOut } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+
+function UserProfile() {
+    const { user } = useUser();
+    const { auth } = useFirebase();
+
+    if (!user) return null;
+
+    return (
+         <Card className="w-full max-w-sm">
+             <CardHeader className="text-center items-center">
+                <Avatar className="h-20 w-20 mb-4">
+                    <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
+                    <AvatarFallback>{user.email?.[0].toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <CardTitle className="text-2xl">{user.displayName ?? 'Anonymous User'}</CardTitle>
+                <CardDescription>{user.email}</CardDescription>
+             </CardHeader>
+             <CardContent>
+                <p className="text-sm text-muted-foreground">
+                    UID: {user.uid}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                    Provider: {user.providerData[0]?.providerId}
+                </p>
+             </CardContent>
+             <CardFooter>
+                <Button variant="outline" className="w-full" onClick={() => signOut(auth!)}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Sign Out
+                </Button>
+             </CardFooter>
+         </Card>
+    )
+}
+
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -25,15 +63,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const { auth } = useFirebase();
   const { user, isUserLoading } = useUser();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (user) {
-      router.push('/');
-    }
-  }, [user, router]);
   
-
   const handleEmailAuth = () => {
     if (!auth) return;
     if (isSigningUp) {
@@ -66,16 +96,24 @@ export default function LoginPage() {
     });
   };
 
-  if (isUserLoading || user) {
+  if (isUserLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center">
-        <p>Loading...</p>
+        <Skeleton className="h-64 w-full max-w-sm" />
       </div>
     );
   }
+  
+  if (user) {
+    return (
+      <main className="container mx-auto flex flex-col items-center justify-center p-4">
+        <UserProfile />
+      </main>
+    )
+  }
 
   return (
-    <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
+    <main className="container mx-auto flex flex-col items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">{isSigningUp ? 'Create an Account' : 'Welcome Back'}</CardTitle>

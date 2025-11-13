@@ -70,7 +70,7 @@ export default function GameDetailsPage() {
 
     if (error) {
         return (
-            <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
+            <main className="container mx-auto flex flex-col items-center justify-center p-4">
                 <Alert variant="destructive" className="w-full max-w-lg">
                     <AlertTitle>Error Loading Game</AlertTitle>
                     <AlertDescription>
@@ -86,7 +86,7 @@ export default function GameDetailsPage() {
 
     if (!game) {
          return (
-            <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
+            <main className="container mx-auto flex flex-col items-center justify-center p-4">
                 <Alert className="w-full max-w-lg">
                     <AlertTitle>Game Not Found</AlertTitle>
                     <AlertDescription>
@@ -106,22 +106,9 @@ export default function GameDetailsPage() {
 
 
     return (
-        <main className="container mx-auto p-4 md:p-8 bg-background font-sans">
-             <div className="absolute top-4 left-4 flex gap-2">
-                <Link href="/" passHref>
-                    <Button variant="outline">
-                        <Home className="mr-2 h-4 w-4" />
-                        Home
-                    </Button>
-                </Link>
-                 <Link href="/history" passHref>
-                    <Button variant="outline">
-                        Back to History
-                    </Button>
-                </Link>
-            </div>
+        <main className="container mx-auto p-4 md:p-8">
             <div className="space-y-8 max-w-4xl mx-auto">
-                <header className="text-center pt-16">
+                <header className="text-center">
                     <h1 className="font-headline text-5xl font-bold text-primary">Game Details</h1>
                     <p className="text-muted-foreground mt-2">A look back at the game from {new Date(game.createdAt.seconds * 1000).toLocaleDateString()}</p>
                 </header>
