@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState }from 'react';
 import {
   Card,
   CardContent,
@@ -27,6 +27,13 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from '@/components/ui/alert-dialog';
+  import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+  } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -38,10 +45,15 @@ import {
   RotateCcw,
   Trophy,
   Info,
+  Save,
+  FolderOpen,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, Timestamp } from 'firebase/firestore';
+
 
 type Player = {
   id: number;
@@ -51,6 +63,15 @@ type Player = {
   roundScore: number;
   completedPhaseThisRound: boolean;
 };
+
+type SavedGame = {
+    id: string;
+    name: string;
+    players: Player[];
+    round: number;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+}
 
 const PHASES = [
   '2 sets of 3',
@@ -73,6 +94,21 @@ export function Phase10Scoreboard() {
   const [winner, setWinner] = useState<Player | null>(null);
   const [round, setRound] = useState(1);
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const [currentGameId, setCurrentGameId] = useState<string | null>(null);
+  const [gameName, setGameName] = useState(`Phase 10 - ${new Date().toLocaleDateString()}`);
+
+  const savedGamesQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+        collection(firestore, `users/${user.uid}/phase10-games`),
+        orderBy('updatedAt', 'desc')
+    );
+  }, [user, firestore]);
+
+  const { data: savedGames } = useCollection<SavedGame>(savedGamesQuery);
+
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() === '') return;
@@ -121,10 +157,8 @@ export function Phase10Scoreboard() {
   };
 
   const handleNextRound = () => {
-    // Check if anyone has finished phase 10
     const finishers = players.filter(p => p.phase === 10 && p.completedPhaseThisRound);
     if (finishers.length > 0) {
-        // Game over, determine winner
         const updatedPlayersWithFinalScore = players.map(p => ({
             ...p,
             score: p.score + p.roundScore,
@@ -163,6 +197,47 @@ export function Phase10Scoreboard() {
     setPlayers([]);
     setWinner(null);
     setRound(1);
+    setCurrentGameId(null);
+    setGameName(`Phase 10 - ${new Date().toLocaleDateString()}`);
+  };
+
+  const handleSaveGame = async () => {
+    if (!user || !firestore) {
+      toast({ title: "Please sign in to save games.", variant: "destructive" });
+      return;
+    }
+
+    const id = currentGameId || doc(collection(firestore, `users/${user.uid}/phase10-games`)).id;
+    if (!currentGameId) {
+        setCurrentGameId(id);
+    }
+    
+    const gameData = {
+      name: gameName,
+      players,
+      round,
+      updatedAt: serverTimestamp(),
+      createdAt: currentGameId ? undefined : serverTimestamp(), // Only set on first save
+    };
+
+    try {
+      await setDoc(doc(firestore, `users/${user.uid}/phase10-games`, id), gameData, { merge: true });
+      toast({ title: "Game Saved!", description: "Your progress has been saved." });
+    } catch (error) {
+      console.error("Error saving game: ", error);
+      toast({ title: "Error", description: "Could not save the game.", variant: "destructive" });
+    }
+  };
+
+  const handleLoadGame = (game: SavedGame) => {
+    setPlayers(game.players);
+    setRound(game.round);
+    setCurrentGameId(game.id);
+    setGameName(game.name);
+    setIsGameStarted(true);
+    setIsGameOver(false);
+    setWinner(null);
+    toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
   };
 
   if (isGameOver && winner) {
@@ -216,14 +291,51 @@ export function Phase10Scoreboard() {
             Phase 10 Scorecard
           </h1>
           <p className="text-muted-foreground mt-2">
-            Add players to begin tracking your game.
+            Add players or load a saved game to begin.
           </p>
         </header>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Load Saved Game</CardTitle>
+          </CardHeader>
+          <CardContent>
+             <Dialog>
+                <DialogTrigger asChild>
+                    <Button className="w-full" variant="outline" disabled={!user}>
+                        <FolderOpen className="mr-2"/>
+                        {user ? "Choose a Game to Resume" : "Sign in to Load Games"}
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Your Saved Games</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        {savedGames && savedGames.length > 0 ? savedGames.map(game => (
+                           <div key={game.id} className="flex justify-between items-center bg-secondary p-2 rounded-md">
+                                <div>
+                                    <p className="font-semibold">{game.name}</p>
+                                    <p className="text-sm text-muted-foreground">Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}</p>
+                                </div>
+                                <DialogTrigger asChild>
+                                  <Button onClick={() => handleLoadGame(game)}>Load</Button>
+                                </DialogTrigger>
+                           </div>
+                        )) : (
+                            <p>No saved games found.</p>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users />
-              Player Setup
+              New Game Setup
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -274,14 +386,10 @@ export function Phase10Scoreboard() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="text-center sm:text-left">
-          <h1 className="font-headline text-4xl font-bold text-primary">
-            Round {round}
-          </h1>
-          <p className="text-muted-foreground">
-            Enter scores and mark completed phases.
-          </p>
+      <header className="flex flex-col sm:flex-row justify-between items-start gap-4">
+        <div className="w-full sm:w-auto">
+            <Label htmlFor="game-name">Game Name</Label>
+            <Input id="game-name" value={gameName} onChange={(e) => setGameName(e.target.value)} className="text-lg font-bold"/>
         </div>
         <div className="flex items-center justify-center gap-2 flex-wrap">
             <AlertDialog>
@@ -308,11 +416,23 @@ export function Phase10Scoreboard() {
               </AlertDialogContent>
             </AlertDialog>
             <Button onClick={handleResetGame} variant="destructive">End Game</Button>
-            <Button onClick={handleNextRound}>
-                Next Round <ArrowRight className="ml-2" />
-            </Button>
+            <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
         </div>
       </header>
+       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div className="text-center sm:text-left">
+          <h1 className="font-headline text-4xl font-bold text-primary">
+            Round {round}
+          </h1>
+          <p className="text-muted-foreground">
+            Enter scores and mark completed phases.
+          </p>
+        </div>
+        <Button onClick={handleNextRound}>
+            Next Round <ArrowRight className="ml-2" />
+        </Button>
+      </div>
+
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {players.map(player => (

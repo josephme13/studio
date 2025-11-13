@@ -10,6 +10,7 @@
  * All data is nested under `/users/{userId}`, creating a clear hierarchy of ownership.
  * - /users/{userId}: Stores user profile information.
  * - /users/{userId}/games/{gameId}: Stores game session data for each user.
+ * - /users/{userId}/phase10-games/{gameId}: Stores saved Phase 10 game states.
  * - /users/{userId}/games/{gameId}/players/{playerId}: Stores player data for each game.
  * - /users/{userId}/games/{gameId}/rounds/{roundId}: Stores round data for each game.
  * - /users/{userId}/games/{gameId}/rounds/{roundId}/scores/{scoreId}: Stores score data for each round.
@@ -44,6 +45,10 @@ service cloud.firestore {
     }
 
     match /users/{userId}/games/{gameId} {
+        allow get, list, create, update, delete: if isOwner(userId);
+    }
+    
+    match /users/{userId}/phase10-games/{gameId} {
         allow get, list, create, update, delete: if isOwner(userId);
     }
 
