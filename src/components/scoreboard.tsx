@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -25,15 +26,18 @@ import {
     DialogHeader,
     DialogTitle,
     DialogTrigger,
+    DialogClose
   } from '@/components/ui/dialog';
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -62,9 +66,10 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
-import { useUser, useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, serverTimestamp, query, orderBy, Timestamp, doc, setDoc } from 'firebase/firestore';
+import { useUser, useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, serverTimestamp, query, orderBy, Timestamp, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 const avatars = [
   { name: 'User', icon: <User /> },
@@ -132,11 +137,13 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
   const { toast } = useToast();
   const { user } = useUser();
   const firestore = useFirestore();
-  
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const loadGameId = searchParams.get('load');
+
   const [overallHighScore, setOverallHighScore] = useState<HighScore | null>(null);
   const [playerHighScores, setPlayerHighScores] = useState<Record<string, number>>({});
   
-  // For "by-total" game
   const [targetScore, setTargetScore] = useState(500);
   const [winner, setWinner] = useState<Player | null>(null);
   
@@ -154,6 +161,19 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
   const { data: savedGames } = useCollection<SavedGameState>(savedGamesQuery);
   const filteredSavedGames = savedGames?.filter(g => g.gameType === gameType);
 
+  const gameToLoadRef = useMemoFirebase(() => {
+    if (!firestore || !user || !loadGameId) return null;
+    return doc(firestore, `users/${user.uid}/game-states`, loadGameId);
+  }, [firestore, user, loadGameId]);
+
+  const { data: gameToLoad, isLoading: isGameLoading } = useDoc<SavedGameState>(gameToLoadRef);
+
+  useEffect(() => {
+    if (gameToLoad) {
+      handleLoadGame(gameToLoad, false); // Don't show toast on direct load
+      router.replace(gameType === 'by-round' ? '/play/by-round' : '/play/by-total');
+    }
+  }, [gameToLoad]);
 
   useEffect(() => {
     if (!user) return;
@@ -267,7 +287,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     }
   };
   
-  const handleEndGame = () => {
+  const handleResetGame = () => {
     setIsGameStarted(false);
     setIsGameOver(false);
     setPlayers([]);
@@ -275,6 +295,8 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     setNumRounds(10);
     setTargetScore(500);
     setWinner(null);
+    setCurrentGameId(null);
+    setGameName(`${gameType === 'by-round' ? 'Round Game' : 'Points Game'} - ${new Date().toLocaleDateString()}`);
   }
 
   const checkWinner = (currentPlayers: Player[]) => {
@@ -304,8 +326,14 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
       };
       const gamesCollectionRef = collection(firestore, `users/${user.uid}/games`);
       addDocumentNonBlocking(gamesCollectionRef, gameData);
+      
+      // Delete the saved game state if it exists
+      if (currentGameId) {
+        deleteDoc(doc(firestore, `users/${user.uid}/game-states`, currentGameId));
+      }
+
       toast({
-        title: 'Game Saved!',
+        title: 'Game Finished & Saved!',
         description: 'Your game has been saved to your history.'
       });
     }
@@ -386,7 +414,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     }
   };
 
-  const handleLoadGame = (game: SavedGameState) => {
+  const handleLoadGame = (game: SavedGameState, showToast = true) => {
     setPlayers(game.players);
     setCurrentRound(game.currentRound);
     setCurrentGameId(game.id);
@@ -400,7 +428,9 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     setIsGameStarted(true);
     setIsGameOver(false);
     setWinner(null);
-    toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+    if (showToast) {
+        toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+    }
   };
 
   const playerTotals = players.map(player => 
@@ -484,7 +514,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
                 </CardContent>
             </Card>
 
-            <Button onClick={handleEndGame} size="lg">
+            <Button onClick={handleResetGame} size="lg">
                 <RotateCcw /> New Game
             </Button>
         </div>
@@ -526,9 +556,9 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
                                         <p className="font-semibold">{game.name}</p>
                                         <p className="text-sm text-muted-foreground">Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}</p>
                                     </div>
-                                    <DialogTrigger asChild>
+                                    <DialogClose asChild>
                                       <Button onClick={() => handleLoadGame(game)}>Load</Button>
-                                    </DialogTrigger>
+                                    </DialogClose>
                                </div>
                             )) : (
                                 <p>No saved games found for this type.</p>
@@ -664,6 +694,34 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
       </div>
     );
   }
+
+  const EndGameDialog = () => (
+    <AlertDialog>
+        <AlertDialogTrigger asChild>
+            <Button variant="destructive">End Game</Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure you want to end the game?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    You can save your progress if you want to resume later.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleResetGame} className={cn(buttonVariants({variant: 'destructive'}))}>
+                    Exit Without Saving
+                </AlertDialogAction>
+                <AlertDialogAction onClick={() => {
+                    handleSaveGame();
+                    handleResetGame();
+                }} disabled={!user}>
+                    Save and Exit
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  );
   
   if (gameType === 'by-total') {
     return (
@@ -674,7 +732,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
                   <p className="text-muted-foreground">First to {targetScore} points wins. Enter scores for this round.</p>
                 </div>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
-                    <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+                    <EndGameDialog />
                     <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
                     <Button onClick={handleNextRound}>
                         Next Round <ArrowRight className="ml-2" />
@@ -743,7 +801,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
             <p className="text-muted-foreground">Update scores for the current round.</p>
           </div>
           <div className="flex items-center justify-center gap-2 flex-wrap">
-            <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+            <EndGameDialog />
             <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
             <Button onClick={handlePreviousRound} disabled={currentRound === 1} variant="outline">
               <ArrowLeft/> Previous
@@ -810,7 +868,7 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
       </div>
       
       <div className="flex justify-between items-center pt-4">
-          <Button onClick={handleEndGame} variant="destructive">End Game</Button>
+        <EndGameDialog />
           <div className='flex gap-2'>
             <Button onClick={() => setShowScoreboard(true)} variant="secondary">
                 <Trophy className="mr-2"/> View Full Scoreboard
@@ -867,3 +925,4 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
     </div>
   );
 }
+

@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState }from 'react';
+import { useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -20,9 +21,11 @@ import {
 } from '@/components/ui/table';
 import {
     AlertDialog,
+    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
+    AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
     AlertDialogTrigger,
@@ -33,6 +36,7 @@ import {
     DialogHeader,
     DialogTitle,
     DialogTrigger,
+    DialogClose,
   } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,8 +55,11 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy, Timestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, Timestamp, deleteDoc } from 'firebase/firestore';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { buttonVariants } from './ui/button';
+import { cn } from '@/lib/utils';
 
 
 type Player = {
@@ -96,6 +103,10 @@ export function Phase10Scoreboard() {
   const { toast } = useToast();
   const { user } = useUser();
   const firestore = useFirestore();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const loadGameId = searchParams.get('load');
+  
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [gameName, setGameName] = useState(`Phase 10 - ${new Date().toLocaleDateString()}`);
 
@@ -109,6 +120,19 @@ export function Phase10Scoreboard() {
 
   const { data: savedGames } = useCollection<SavedGame>(savedGamesQuery);
 
+  const gameToLoadRef = useMemoFirebase(() => {
+    if (!firestore || !user || !loadGameId) return null;
+    return doc(firestore, `users/${user.uid}/phase10-games`, loadGameId);
+  }, [firestore, user, loadGameId]);
+
+  const { data: gameToLoad, isLoading: isGameLoading } = useDoc<SavedGame>(gameToLoadRef);
+
+  useEffect(() => {
+    if (gameToLoad) {
+      handleLoadGame(gameToLoad, false); // Don't show toast on direct load
+      router.replace('/play/phase-10');
+    }
+  }, [gameToLoad]);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() === '') return;
@@ -157,23 +181,31 @@ export function Phase10Scoreboard() {
   };
 
   const handleNextRound = () => {
-    const finishers = players.filter(p => p.phase === 10 && p.completedPhaseThisRound);
+    const updatedPlayersWithScore = players.map(p => ({
+        ...p,
+        score: p.score + p.roundScore,
+    }));
+    
+    const finishers = updatedPlayersWithScore.filter(p => p.phase === 10 && p.completedPhaseThisRound);
+    
     if (finishers.length > 0) {
-        const updatedPlayersWithFinalScore = players.map(p => ({
-            ...p,
-            score: p.score + p.roundScore,
-        }));
-        const finalFinishers = updatedPlayersWithFinalScore.filter(p => p.phase === 10 && p.completedPhaseThisRound);
-        const minScore = Math.min(...finalFinishers.map(f => f.score));
-        const finalWinner = finalFinishers.find(f => f.score === minScore) || finalFinishers[0];
+        const minScore = Math.min(...finishers.map(f => f.score));
+        const potentialWinners = finishers.filter(f => f.score === minScore);
         
-        setWinner(finalWinner);
-        setPlayers(updatedPlayersWithFinalScore);
-        setIsGameOver(true);
-        return;
+        // If there's a tie, the game continues until one player has a lower score.
+        if (potentialWinners.length === 1) {
+            setWinner(potentialWinners[0]);
+            setPlayers(updatedPlayersWithScore);
+            setIsGameOver(true);
+
+            if (currentGameId && user && firestore) {
+              deleteDoc(doc(firestore, `users/${user.uid}/phase10-games`, currentGameId));
+            }
+            return;
+        }
     }
 
-    const updatedPlayers = players.map((p) => {
+    const updatedPlayersForNextRound = players.map((p) => {
       let newPhase = p.phase;
       if (p.completedPhaseThisRound) {
         newPhase = p.phase + 1;
@@ -187,7 +219,7 @@ export function Phase10Scoreboard() {
       };
     });
     
-    setPlayers(updatedPlayers);
+    setPlayers(updatedPlayersForNextRound);
     setRound(round + 1);
   };
 
@@ -229,7 +261,7 @@ export function Phase10Scoreboard() {
     }
   };
 
-  const handleLoadGame = (game: SavedGame) => {
+  const handleLoadGame = (game: SavedGame, showToast = true) => {
     setPlayers(game.players);
     setRound(game.round);
     setCurrentGameId(game.id);
@@ -237,7 +269,9 @@ export function Phase10Scoreboard() {
     setIsGameStarted(true);
     setIsGameOver(false);
     setWinner(null);
-    toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+    if(showToast) {
+        toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+    }
   };
 
   if (isGameOver && winner) {
@@ -318,9 +352,9 @@ export function Phase10Scoreboard() {
                                     <p className="font-semibold">{game.name}</p>
                                     <p className="text-sm text-muted-foreground">Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}</p>
                                 </div>
-                                <DialogTrigger asChild>
+                                <DialogClose asChild>
                                   <Button onClick={() => handleLoadGame(game)}>Load</Button>
-                                </DialogTrigger>
+                                </DialogClose>
                            </div>
                         )) : (
                             <p>No saved games found.</p>
@@ -384,6 +418,34 @@ export function Phase10Scoreboard() {
     );
   }
 
+  const EndGameDialog = () => (
+    <AlertDialog>
+        <AlertDialogTrigger asChild>
+            <Button variant="destructive">End Game</Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure you want to end the game?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    You can save your progress if you want to resume later.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleResetGame} className={cn(buttonVariants({variant: 'destructive'}))}>
+                    Exit Without Saving
+                </AlertDialogAction>
+                <AlertDialogAction onClick={() => {
+                    handleSaveGame();
+                    handleResetGame();
+                }} disabled={!user}>
+                    Save and Exit
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  );
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row justify-between items-start gap-4">
@@ -415,7 +477,7 @@ export function Phase10Scoreboard() {
                 <AlertDialogCancel>Close</AlertDialogCancel>
               </AlertDialogContent>
             </AlertDialog>
-            <Button onClick={handleResetGame} variant="destructive">End Game</Button>
+            <EndGameDialog />
             <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
         </div>
       </header>

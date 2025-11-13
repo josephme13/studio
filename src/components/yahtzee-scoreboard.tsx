@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -24,13 +25,25 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from '@/components/ui/alert-dialog';
+import {
     Dialog,
     DialogContent,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
+    DialogClose,
   } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Plus,
@@ -44,8 +57,9 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy, Timestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, Timestamp, deleteDoc } from 'firebase/firestore';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 
 type ScoreCategory = 
@@ -111,6 +125,10 @@ export function YahtzeeScoreboard() {
   const { toast } = useToast();
   const { user } = useUser();
   const firestore = useFirestore();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const loadGameId = searchParams.get('load');
+
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [gameName, setGameName] = useState(`Yahtzee - ${new Date().toLocaleDateString()}`);
 
@@ -124,6 +142,19 @@ export function YahtzeeScoreboard() {
 
   const { data: savedGames } = useCollection<SavedGame>(savedGamesQuery);
 
+  const gameToLoadRef = useMemoFirebase(() => {
+    if (!firestore || !user || !loadGameId) return null;
+    return doc(firestore, `users/${user.uid}/yahtzee-games`, loadGameId);
+  }, [firestore, user, loadGameId]);
+
+  const { data: gameToLoad, isLoading: isGameLoading } = useDoc<SavedGame>(gameToLoadRef);
+
+  useEffect(() => {
+    if (gameToLoad) {
+      handleLoadGame(gameToLoad, false); // Don't show toast on direct load
+      router.replace('/play/yahtzee');
+    }
+  }, [gameToLoad]);
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() === '') return;
@@ -216,14 +247,16 @@ export function YahtzeeScoreboard() {
     }
   };
 
-  const handleLoadGame = (game: SavedGame) => {
+  const handleLoadGame = (game: SavedGame, showToast = true) => {
     setPlayers(game.players);
     setCurrentGameId(game.id);
     setGameName(game.name);
     setIsGameStarted(true);
     setIsGameOver(false);
     setWinners([]);
-    toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+    if(showToast) {
+        toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
+    }
   };
 
   const isGameFinished = useMemo(() => {
@@ -238,6 +271,9 @@ export function YahtzeeScoreboard() {
     const gameWinners = finalScores.filter(p => p.finalScore === maxScore);
     setWinners(gameWinners);
     setIsGameOver(true);
+    if (currentGameId && user && firestore) {
+        deleteDoc(doc(firestore, `users/${user.uid}/yahtzee-games`, currentGameId));
+    }
   };
 
   if (!isGameStarted) {
@@ -275,9 +311,9 @@ export function YahtzeeScoreboard() {
                                     <p className="font-semibold">{game.name}</p>
                                     <p className="text-sm text-muted-foreground">Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}</p>
                                 </div>
-                                <DialogTrigger asChild>
+                                <DialogClose asChild>
                                   <Button onClick={() => handleLoadGame(game)}>Load</Button>
-                                </DialogTrigger>
+                                </DialogClose>
                            </div>
                         )) : (
                             <p>No saved games found.</p>
@@ -359,6 +395,34 @@ export function YahtzeeScoreboard() {
      )
   }
 
+  const EndGameDialog = () => (
+    <AlertDialog>
+        <AlertDialogTrigger asChild>
+            <Button variant="destructive">End Game</Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure you want to end the game?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    You can save your progress if you want to resume later.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleResetGame} className={cn(buttonVariants({variant: 'destructive'}))}>
+                    Exit Without Saving
+                </AlertDialogAction>
+                <AlertDialogAction onClick={() => {
+                    handleSaveGame();
+                    handleResetGame();
+                }} disabled={!user}>
+                    Save and Exit
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  );
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row justify-between items-start gap-4">
@@ -371,7 +435,7 @@ export function YahtzeeScoreboard() {
           </p>
         </div>
         <div className="flex items-center justify-center gap-2 flex-wrap">
-            <Button onClick={handleResetGame} variant="destructive">End Game</Button>
+            <EndGameDialog />
             <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
             {isGameFinished && <Button onClick={handleEndGame}>Finish Game & See Winner</Button>}
         </div>
