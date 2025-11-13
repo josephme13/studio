@@ -23,6 +23,18 @@ export default function Home() {
             </Link>
           </Button>
            <Button asChild size="lg" variant="secondary">
+            <Link href="/play/by-total">
+              <Trophy />
+              New Points-Based Game
+            </Link>
+          </Button>
+           <Button asChild size="lg" variant="secondary">
+            <Link href="/play/phase-10">
+              <Target />
+              New Phase 10 Game
+            </Link>
+          </Button>
+           <Button asChild size="lg" variant="secondary">
             <Link href="/play/yahtzee">
               <LayoutGrid/>
               New Yahtzee Game
