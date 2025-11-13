@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FolderOpen, Gamepad2, LayoutGrid, ListOrdered, Target, Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useMemo } from 'react';
 
 type SavedGame = {
     id: string;
@@ -143,4 +144,3 @@ export default function SavedGamesList() {
         </div>
     );
 }
-
