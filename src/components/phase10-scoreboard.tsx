@@ -335,6 +335,8 @@ export function Phase10Scoreboard() {
                       <Input
                         id={`score-${player.id}`}
                         type="number"
+                        inputMode="numeric" 
+                        pattern="[0-9]*"
                         placeholder="Enter points..."
                         value={player.roundScore === 0 ? '' : player.roundScore}
                         onChange={(e) => handleScoreChange(player.id, parseInt(e.target.value) || 0)}
@@ -357,5 +359,3 @@ export function Phase10Scoreboard() {
     </div>
   );
 }
-
-    
