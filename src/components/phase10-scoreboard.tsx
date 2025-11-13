@@ -40,6 +40,8 @@ import {
   Info,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 
 type Player = {
   id: number;
@@ -69,6 +71,7 @@ export function Phase10Scoreboard() {
   const [isGameStarted, setIsGameStarted] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const [winner, setWinner] = useState<Player | null>(null);
+  const [round, setRound] = useState(1);
   const { toast } = useToast();
 
   const handleAddPlayer = () => {
@@ -118,10 +121,28 @@ export function Phase10Scoreboard() {
   };
 
   const handleNextRound = () => {
+    // Check if anyone has finished phase 10
+    const finishers = players.filter(p => p.phase === 10 && p.completedPhaseThisRound);
+    if (finishers.length > 0) {
+        // Game over, determine winner
+        const updatedPlayersWithFinalScore = players.map(p => ({
+            ...p,
+            score: p.score + p.roundScore,
+        }));
+        const finalFinishers = updatedPlayersWithFinalScore.filter(p => p.phase === 10 && p.completedPhaseThisRound);
+        const minScore = Math.min(...finalFinishers.map(f => f.score));
+        const finalWinner = finalFinishers.find(f => f.score === minScore) || finalFinishers[0];
+        
+        setWinner(finalWinner);
+        setPlayers(updatedPlayersWithFinalScore);
+        setIsGameOver(true);
+        return;
+    }
+
     const updatedPlayers = players.map((p) => {
       let newPhase = p.phase;
       if (p.completedPhaseThisRound) {
-        newPhase = p.phase < 10 ? p.phase + 1 : 10;
+        newPhase = p.phase + 1;
       }
       return {
         ...p,
@@ -131,18 +152,9 @@ export function Phase10Scoreboard() {
         completedPhaseThisRound: false,
       };
     });
-
-    const potentialWinner = updatedPlayers.find((p) => p.phase === 10 && p.completedPhaseThisRound);
-    if(potentialWinner) {
-        // Find who has the lowest score among those who finished
-        const finishers = updatedPlayers.filter(p => p.phase === 10);
-        const minScore = Math.min(...finishers.map(f => f.score));
-        const finalWinner = finishers.find(f => f.score === minScore) || finishers[0];
-        setWinner(finalWinner);
-        setIsGameOver(true);
-    }
     
     setPlayers(updatedPlayers);
+    setRound(round + 1);
   };
 
   const handleResetGame = () => {
@@ -150,6 +162,7 @@ export function Phase10Scoreboard() {
     setIsGameOver(false);
     setPlayers([]);
     setWinner(null);
+    setRound(1);
   };
 
   if (isGameOver && winner) {
@@ -179,7 +192,7 @@ export function Phase10Scoreboard() {
                             {players.sort((a,b) => b.phase - a.phase || a.score - b.score).map(p => (
                                  <TableRow key={p.id}>
                                     <TableCell>{p.name}</TableCell>
-                                    <TableCell>{p.phase}</TableCell>
+                                    <TableCell>{p.phase > 10 ? 10 : p.phase}</TableCell>
                                     <TableCell className="text-right">{p.score}</TableCell>
                                 </TableRow>
                             ))}
@@ -261,16 +274,16 @@ export function Phase10Scoreboard() {
 
   return (
     <div className="space-y-6">
-      <header className="flex justify-between items-center">
-        <div>
+      <header className="flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div className="text-center sm:text-left">
           <h1 className="font-headline text-4xl font-bold text-primary">
-            Phase 10 Tracker
+            Round {round}
           </h1>
           <p className="text-muted-foreground">
-            Enter scores for the round and mark who completed their phase.
+            Enter scores and mark completed phases.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-center gap-2 flex-wrap">
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" size="icon">
@@ -301,49 +314,48 @@ export function Phase10Scoreboard() {
         </div>
       </header>
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[200px]">Player</TableHead>
-                <TableHead>Current Phase</TableHead>
-                <TableHead>Total Score</TableHead>
-                <TableHead className="w-[150px]">Round Score</TableHead>
-                <TableHead className="text-center">Phase Met?</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {players.map((player) => (
-                <TableRow key={player.id}>
-                  <TableCell className="font-medium">{player.name}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="font-bold">Phase {player.phase}</span>
-                      <span className="text-xs text-muted-foreground">{PHASES[player.phase - 1]}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{player.score}</TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      value={player.roundScore}
-                      onChange={(e) => handleScoreChange(player.id, parseInt(e.target.value))}
-                      className="w-24"
-                    />
-                  </TableCell>
-                  <TableCell className="text-center">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {players.map(player => (
+          <Card key={player.id} className="flex flex-col">
+              <CardHeader>
+                  <CardTitle>{player.name}</CardTitle>
+                  <CardDescription>Total Score: {player.score}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 flex-grow">
+                  <div className="rounded-md bg-secondary p-4 text-center">
+                    <Label className="text-sm text-muted-foreground">Current Phase</Label>
+                    <p className="font-bold text-lg text-primary">Phase {player.phase}</p>
+                    <p className="text-sm">{PHASES[player.phase - 1]}</p>
+                  </div>
+
+                   <Separator />
+
+                  <div className="space-y-2">
+                      <Label htmlFor={`score-${player.id}`}>Round Score</Label>
+                      <Input
+                        id={`score-${player.id}`}
+                        type="number"
+                        placeholder="Enter points..."
+                        value={player.roundScore === 0 ? '' : player.roundScore}
+                        onChange={(e) => handleScoreChange(player.id, parseInt(e.target.value) || 0)}
+                      />
+                  </div>
+              </CardContent>
+              <CardFooter>
+                  <div className="flex items-center space-x-2">
                     <Checkbox
+                        id={`phase-complete-${player.id}`}
                         checked={player.completedPhaseThisRound}
                         onCheckedChange={(checked) => handlePhaseCompleteChange(player.id, checked as boolean)}
                     />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                    <Label htmlFor={`phase-complete-${player.id}`}>Completed Phase {player.phase}?</Label>
+                  </div>
+              </CardFooter>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }
+
+    
