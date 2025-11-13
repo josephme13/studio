@@ -23,6 +23,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+  } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -32,9 +39,14 @@ import {
   RotateCcw,
   Trophy,
   LayoutGrid,
+  Save,
+  FolderOpen
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, Timestamp } from 'firebase/firestore';
+
 
 type ScoreCategory = 
   | 'aces' | 'twos' | 'threes' | 'fours' | 'fives' | 'sixes'
@@ -47,6 +59,14 @@ type Player = {
   scores: { [key in ScoreCategory]?: number };
   yahtzeeBonuses: number;
 };
+
+type SavedGame = {
+    id: string;
+    name: string;
+    players: Player[];
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+}
 
 const UPPER_SECTION: ScoreCategory[] = ['aces', 'twos', 'threes', 'fours', 'fives', 'sixes'];
 const LOWER_SECTION: ScoreCategory[] = ['threeOfAKind', 'fourOfAKind', 'fullHouse', 'smallStraight', 'largeStraight', 'yahtzee', 'chance'];
@@ -89,6 +109,21 @@ export function YahtzeeScoreboard() {
   const [isGameOver, setIsGameOver] = useState(false);
   const [winners, setWinners] = useState<Player[]>([]);
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const [currentGameId, setCurrentGameId] = useState<string | null>(null);
+  const [gameName, setGameName] = useState(`Yahtzee - ${new Date().toLocaleDateString()}`);
+
+  const savedGamesQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+        collection(firestore, `users/${user.uid}/yahtzee-games`),
+        orderBy('updatedAt', 'desc')
+    );
+  }, [user, firestore]);
+
+  const { data: savedGames } = useCollection<SavedGame>(savedGamesQuery);
+
 
   const handleAddPlayer = () => {
     if (newPlayerName.trim() === '') return;
@@ -147,6 +182,45 @@ export function YahtzeeScoreboard() {
     setIsGameOver(false);
     setPlayers([]);
     setWinners([]);
+    setCurrentGameId(null);
+    setGameName(`Yahtzee - ${new Date().toLocaleDateString()}`);
+  };
+
+  const handleSaveGame = async () => {
+    if (!user || !firestore) {
+      toast({ title: "Please sign in to save games.", variant: "destructive" });
+      return;
+    }
+
+    const id = currentGameId || doc(collection(firestore, `users/${user.uid}/yahtzee-games`)).id;
+    if (!currentGameId) {
+        setCurrentGameId(id);
+    }
+    
+    const gameData = {
+      name: gameName,
+      players,
+      updatedAt: serverTimestamp(),
+      createdAt: currentGameId ? undefined : serverTimestamp(),
+    };
+
+    try {
+      await setDoc(doc(firestore, `users/${user.uid}/yahtzee-games`, id), gameData, { merge: true });
+      toast({ title: "Game Saved!", description: "Your progress has been saved." });
+    } catch (error) {
+      console.error("Error saving game: ", error);
+      toast({ title: "Error", description: "Could not save the game.", variant: "destructive" });
+    }
+  };
+
+  const handleLoadGame = (game: SavedGame) => {
+    setPlayers(game.players);
+    setCurrentGameId(game.id);
+    setGameName(game.name);
+    setIsGameStarted(true);
+    setIsGameOver(false);
+    setWinners([]);
+    toast({ title: "Game Loaded", description: `Resuming "${game.name}".`});
   };
 
   const isGameFinished = useMemo(() => {
@@ -174,11 +248,48 @@ export function YahtzeeScoreboard() {
             Add players to begin your game.
           </p>
         </header>
+
+         <Card>
+          <CardHeader>
+            <CardTitle>Load Saved Game</CardTitle>
+          </CardHeader>
+          <CardContent>
+             <Dialog>
+                <DialogTrigger asChild>
+                    <Button className="w-full" variant="outline" disabled={!user}>
+                        <FolderOpen className="mr-2"/>
+                        {user ? "Choose a Game to Resume" : "Sign in to Load Games"}
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Your Saved Games</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        {savedGames && savedGames.length > 0 ? savedGames.map(game => (
+                           <div key={game.id} className="flex justify-between items-center bg-secondary p-2 rounded-md">
+                                <div>
+                                    <p className="font-semibold">{game.name}</p>
+                                    <p className="text-sm text-muted-foreground">Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}</p>
+                                </div>
+                                <DialogTrigger asChild>
+                                  <Button onClick={() => handleLoadGame(game)}>Load</Button>
+                                </DialogTrigger>
+                           </div>
+                        )) : (
+                            <p>No saved games found.</p>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users />
-              Player Setup
+              New Game Setup
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -247,8 +358,8 @@ export function YahtzeeScoreboard() {
 
   return (
     <div className="space-y-6">
-      <header className="flex justify-between items-center">
-        <div>
+      <header className="flex flex-col sm:flex-row justify-between items-start gap-4">
+        <div className="w-full sm:w-auto">
           <h1 className="font-headline text-4xl font-bold text-primary flex items-center gap-2">
             <LayoutGrid /> Yahtzee
           </h1>
@@ -256,8 +367,9 @@ export function YahtzeeScoreboard() {
             Click a cell to enter a score.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-center gap-2 flex-wrap">
             <Button onClick={handleResetGame} variant="destructive">End Game</Button>
+            <Button onClick={handleSaveGame} disabled={!user}><Save className="mr-2"/>{currentGameId ? "Save" : "Save As"}</Button>
             {isGameFinished && <Button onClick={handleEndGame}>Finish Game & See Winner</Button>}
         </div>
       </header>
