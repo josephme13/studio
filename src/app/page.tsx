@@ -2,7 +2,7 @@
 'use client';
 
 import { GameCard } from '@/components/game-card';
-import { Dices, Trophy, ListOrdered, Timer, Shuffle, Layers, LogIn, User as UserIcon, LogOut, History, Target, LayoutGrid } from 'lucide-react';
+import { Trophy, ListOrdered, Target, LayoutGrid, LogIn, User as UserIcon, LogOut, History } from 'lucide-react';
 import { useUser, useFirebase } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -124,30 +124,6 @@ export default function Home() {
           icon={<LayoutGrid className="h-10 w-10" />}
           title="Yahtzee Scorecard"
           description="The classic shake, score, and shout game tracker."
-        />
-        <GameCard
-          href="/dice-roller"
-          icon={<Dices className="h-10 w-10" />}
-          title="Dice Roller"
-          description="A dedicated page for all your dice rolling needs."
-        />
-        <GameCard
-          href="/timer"
-          icon={<Timer className="h-10 w-10" />}
-          title="Timer & Turn Tracker"
-          description="Countdown timers, stopwatches, and turn management."
-        />
-         <GameCard
-          href="/randomizers"
-          icon={<Shuffle className="h-10 w-10" />}
-          title="Randomizers"
-          description="Coin flips, spinners, and random number generators."
-        />
-         <GameCard
-          href="/deck-simulator"
-          icon={<Layers className="h-10 w-10" />}
-          title="Card Deck Simulator"
-          description="Draw from a standard 52-card deck, with shuffling and presets."
         />
       </div>
     </main>
