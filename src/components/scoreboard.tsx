@@ -352,24 +352,31 @@ export function Scoreboard({ gameType }: ScoreboardProps) {
       toast({ title: "Please sign in to save games.", variant: "destructive" });
       return;
     }
-
+  
     const id = currentGameId || doc(collection(firestore, `users/${user.uid}/game-states`)).id;
     if (!currentGameId) {
-        setCurrentGameId(id);
+      setCurrentGameId(id);
     }
     
-    const gameData: SavedGameState = {
+    const gameData: Omit<SavedGameState, 'createdAt' | 'updatedAt'> & { updatedAt: any, createdAt?: any } = {
       id,
       name: gameName,
       players,
       gameType,
       currentRound,
-      numRounds: gameType === 'by-round' ? numRounds : undefined,
-      targetScore: gameType === 'by-total' ? targetScore : undefined,
-      updatedAt: serverTimestamp() as Timestamp,
-      createdAt: currentGameId ? undefined : serverTimestamp() as Timestamp, // Only set on first save
+      updatedAt: serverTimestamp(),
     };
 
+    if (!currentGameId) {
+        gameData.createdAt = serverTimestamp();
+    }
+    
+    if (gameType === 'by-round') {
+        gameData.numRounds = numRounds;
+    } else {
+        gameData.targetScore = targetScore;
+    }
+  
     try {
       await setDoc(doc(firestore, `users/${user.uid}/game-states`, id), gameData, { merge: true });
       toast({ title: "Game Saved!", description: "Your progress has been saved." });
