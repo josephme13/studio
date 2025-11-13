@@ -1,22 +1,35 @@
-
 'use client';
 
 import { useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, orderBy, Timestamp, doc, deleteDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { FolderOpen, Gamepad2, LayoutGrid, ListOrdered, Target, Trophy } from 'lucide-react';
+import { FolderOpen, Gamepad2, LayoutGrid, ListOrdered, Target, Trash2, Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMemo } from 'react';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 type SavedGame = {
     id: string;
     name: string;
     updatedAt: Timestamp;
+    type: 'by-round' | 'by-total' | 'phase-10' | 'yahtzee';
 };
 
 type SavedGameState = SavedGame & { gameType: 'by-round' | 'by-total' };
@@ -43,6 +56,20 @@ const GameTypeLink = ({ type }: { type: string }) => {
     }
 }
 
+const getCollectionName = (gameType: string) => {
+    switch (gameType) {
+        case 'by-round':
+        case 'by-total':
+            return 'game-states';
+        case 'phase-10':
+            return 'phase10-games';
+        case 'yahtzee':
+            return 'yahtzee-games';
+        default:
+            throw new Error(`Unknown game type: ${gameType}`);
+    }
+}
+
 const SavedGamesLoader = () => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Skeleton className="h-36 w-full" />
@@ -54,6 +81,7 @@ export default function SavedGamesList() {
     const { user } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
 
     const gameStatesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -82,6 +110,22 @@ export default function SavedGamesList() {
         ];
         return combined.sort((a, b) => b.updatedAt.seconds - a.updatedAt.seconds);
     }, [gameStates, phase10Games, yahtzeeGames]);
+
+    const handleDeleteGame = async (game: SavedGame) => {
+        if (!user || !firestore) {
+            toast({ title: "Error", description: "You must be logged in to delete games.", variant: "destructive" });
+            return;
+        }
+        try {
+            const collectionName = getCollectionName(game.type);
+            await deleteDoc(doc(firestore, `users/${user.uid}/${collectionName}`, game.id));
+            toast({ title: "Game Deleted", description: `"${game.name}" has been removed.` });
+        } catch (error) {
+            console.error("Error deleting game: ", error);
+            toast({ title: "Error", description: "Could not delete the game.", variant: "destructive" });
+        }
+    };
+
 
     if (loading1 || loading2 || loading3) {
         return <SavedGamesLoader />;
@@ -117,15 +161,11 @@ export default function SavedGamesList() {
         );
     }
 
-    const handleLoadGame = (gameType: string) => {
-        router.push(GameTypeLink({ type: gameType }));
-    }
-
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {allSavedGames.map(game => (
-                <Card key={game.id}>
-                    <CardHeader>
+                <Card key={game.id} className="flex flex-col">
+                    <CardHeader className="flex-grow">
                         <CardTitle className="flex items-center gap-3">
                            <GameTypeIcon type={game.type} />
                            {game.name}
@@ -134,11 +174,33 @@ export default function SavedGamesList() {
                             Last saved: {new Date(game.updatedAt.seconds * 1000).toLocaleString()}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
-                         <Link href={{ pathname: GameTypeLink({ type: game.type }), query: { load: game.id } }} passHref>
+                    <CardFooter className="flex justify-between">
+                         <Link href={{ pathname: GameTypeLink({ type: game.type }), query: { load: game.id } }} passHref className="w-full mr-2">
                             <Button className="w-full">Resume Game</Button>
                         </Link>
-                    </CardContent>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" size="icon">
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This action cannot be undone. This will permanently delete your saved game
+                                        "{game.name}".
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteGame(game)}>
+                                        Delete
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </CardFooter>
                 </Card>
             ))}
         </div>
